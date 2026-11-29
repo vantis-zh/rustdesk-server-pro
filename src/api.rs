@@ -4223,6 +4223,12 @@ const FAVICON_PNG: &[u8] = include_bytes!("../ui/icons/console-favicon.png");
 /// served at /logo.png for the sidebar / topbar / auth brand marks.
 const LOGO_PNG: &[u8] = include_bytes!("../ui/icons/console-favicon-512.png");
 
+/// Console UI font: Manrope variable font (wght 200..800, latin subset,
+/// SIL OFL 1.1 — license in ui/fonts/OFL.txt), self-hosted at
+/// /fonts/manrope.woff2 so the console never depends on an external
+/// font CDN being reachable from the deployment network.
+const MANROPE_WOFF2: &[u8] = include_bytes!("../ui/fonts/manrope.woff2");
+
 /// (id, display name, filename suffix) for the other-platform downloads,
 /// in display order. Suffixes are matched against the release's actual
 /// asset names with a `rustdesk-{version}-` prefix (verified against the
@@ -5942,6 +5948,16 @@ async fn logo() -> Response {
     (StatusCode::OK, headers, LOGO_PNG).into_response()
 }
 
+/// Console UI font: static woff2 bytes, no state, no auth (same pattern
+/// as the logo; the console CSS references it as /fonts/manrope.woff2).
+async fn manrope_font() -> Response {
+    let mut headers = HeaderMap::new();
+    if let Ok(v) = "font/woff2".parse::<header::HeaderValue>() {
+        headers.insert(header::CONTENT_TYPE, v);
+    }
+    (StatusCode::OK, headers, MANROPE_WOFF2).into_response()
+}
+
 async fn root() -> Response {
     let mut headers = HeaderMap::new();
     if let Ok(v) = "/console".parse::<header::HeaderValue>() {
@@ -7503,6 +7519,8 @@ fn build_router_part(state: Arc<ApiState>, part: RouterPart) -> Router {
     r = r.route("/favicon.ico", get(favicon));
     // Console logo (brand marks): same once-only registration pattern.
     r = r.route("/logo.png", get(logo));
+    // Console UI font (self-hosted Manrope): same once-only pattern.
+    r = r.route("/fonts/manrope.woff2", get(manrope_font));
     if part != RouterPart::Console {
         // official client endpoints
         r = r
@@ -10870,6 +10888,47 @@ mod tests {
         let w = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
         let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
         assert_eq!((w, h), (512, 512));
+    }
+
+    // ---- console UI font (self-hosted Manrope) ----
+
+    #[test]
+    fn manrope_font_handler_returns_embedded_woff2() {
+        let resp = v39_block(manrope_font());
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            resp.headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok()),
+            Some("font/woff2")
+        );
+        let bytes = v39_block(hyper::body::to_bytes(resp.into_body()))
+            .unwrap_or_default()
+            .to_vec();
+        assert_eq!(bytes, MANROPE_WOFF2);
+        // the embedded bytes are the font file on disk, a real woff2
+        let on_disk = std::fs::read(format!(
+            "{}/ui/fonts/manrope.woff2",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap_or_default();
+        assert_eq!(bytes, on_disk);
+        assert_eq!(&bytes[0..4], b"wOF2");
+        // the console CSS declares the self-hosted @font-face and the
+        // preview font stack, and never links an external font CDN
+        let html = api_pages::console_page();
+        assert!(
+            html.contains("url(\"/fonts/manrope.woff2\")"),
+            "console CSS must self-host the Manrope @font-face"
+        );
+        assert!(
+            html.contains("\"Manrope\",\"PingFang SC\""),
+            "console CSS must use the preview font stack"
+        );
+        assert!(
+            !html.contains("fonts.googleapis.com") && !html.contains("fonts.gstatic.com"),
+            "console pages must not reference external font CDNs"
+        );
     }
 
     #[test]

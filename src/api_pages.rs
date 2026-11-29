@@ -16,12 +16,22 @@ pub const CSS: &str = r#"
    on <html data-theme>: light / dark / system (system follows the
    OS via prefers-color-scheme). The attribute is set before first
    paint by the inline script page() puts in <head>; the console
-   topbar switches it and persists the choice in localStorage. */
-html[data-theme="light"]{--bg:#f6f8fa;--surface:#ffffff;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--inset:#eff1f3;--accent:#0969da;--accent-hover:#0757ba;--link:#0969da;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--hover:#eaeef2;--thead:#f6f8fa;--badge-bg:#0969da22;color-scheme:light}
-html[data-theme="dark"]{--bg:#0f1419;--surface:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--inset:#0d1117;--accent:#1f6feb;--accent-hover:#2270d4;--link:#58a6ff;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--hover:#21262d;--thead:#1c2128;--badge-bg:#1f6feb33;color-scheme:dark}
-html[data-theme="system"]{--bg:#f6f8fa;--surface:#ffffff;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--inset:#eff1f3;--accent:#0969da;--accent-hover:#0757ba;--link:#0969da;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--hover:#eaeef2;--thead:#f6f8fa;--badge-bg:#0969da22;color-scheme:light}
-@media (prefers-color-scheme: dark){html[data-theme="system"]{--bg:#0f1419;--surface:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--inset:#0d1117;--accent:#1f6feb;--accent-hover:#2270d4;--link:#58a6ff;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--hover:#21262d;--thead:#1c2128;--badge-bg:#1f6feb33;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55}
+   topbar switches it and persists the choice in localStorage.
+   Token values are the UI-refresh preview design system: light
+   values are the preview's own; dark surface-2 / text-2 / text-3 /
+   accent-soft / accent-hover are derived in the same hue family
+   (surface-2 midway between surface and border, accent-soft a deep
+   blue tint of the dark surface). Legacy names are kept as aliases
+   (--muted = --text-2, --inset / --hover / --thead = --surface-2,
+   --badge-bg = --accent-soft) so existing rules keep working. */
+html[data-theme="light"]{--bg:#f3f5f7;--surface:#ffffff;--surface-2:#edf0f3;--border:#e0e5ea;--text:#131820;--text-2:#57616e;--text-3:#8b95a1;--accent:#1c64d8;--accent-hover:#1859b8;--accent-soft:#e3edfc;--link:#1c64d8;--muted:#57616e;--inset:#edf0f3;--hover:#edf0f3;--thead:#edf0f3;--badge-bg:#e3edfc;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--switch-off:#cbd4de;--topbar-bg:rgba(243,245,247,.82);--shadow:0 1px 2px rgba(19,24,32,.05),0 1px 3px rgba(19,24,32,.04);--radius:14px;color-scheme:light}
+html[data-theme="dark"]{--bg:#0c1015;--surface:#141a21;--surface-2:#1c242e;--border:#232c37;--text:#e9edf1;--text-2:#9aa7b4;--text-3:#687482;--accent:#5b93ff;--accent-hover:#7fabff;--accent-soft:#1d2b45;--link:#5b93ff;--muted:#9aa7b4;--inset:#1c242e;--hover:#1c242e;--thead:#1c242e;--badge-bg:#1d2b45;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--switch-off:#2a3542;--topbar-bg:rgba(12,16,21,.8);--shadow:0 1px 2px rgba(0,0,0,.35);--radius:14px;color-scheme:dark}
+html[data-theme="system"]{--bg:#f3f5f7;--surface:#ffffff;--surface-2:#edf0f3;--border:#e0e5ea;--text:#131820;--text-2:#57616e;--text-3:#8b95a1;--accent:#1c64d8;--accent-hover:#1859b8;--accent-soft:#e3edfc;--link:#1c64d8;--muted:#57616e;--inset:#edf0f3;--hover:#edf0f3;--thead:#edf0f3;--badge-bg:#e3edfc;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--switch-off:#cbd4de;--topbar-bg:rgba(243,245,247,.82);--shadow:0 1px 2px rgba(19,24,32,.05),0 1px 3px rgba(19,24,32,.04);--radius:14px;color-scheme:light}
+@media (prefers-color-scheme: dark){html[data-theme="system"]{--bg:#0c1015;--surface:#141a21;--surface-2:#1c242e;--border:#232c37;--text:#e9edf1;--text-2:#9aa7b4;--text-3:#687482;--accent:#5b93ff;--accent-hover:#7fabff;--accent-soft:#1d2b45;--link:#5b93ff;--muted:#9aa7b4;--inset:#1c242e;--hover:#1c242e;--thead:#1c242e;--badge-bg:#1d2b45;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--switch-off:#2a3542;--topbar-bg:rgba(12,16,21,.8);--shadow:0 1px 2px rgba(0,0,0,.35);--radius:14px;color-scheme:dark}}
+/* Self-hosted Manrope (variable, wght 200..800) served by hbbs at
+   /fonts/manrope.woff2; no external font CDN is ever referenced. */
+@font-face{font-family:"Manrope";src:url("/fonts/manrope.woff2") format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box}body{margin:0;font-family:"Manrope","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums}
 .avatar{border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;vertical-align:middle}
 .avatar svg{width:100%;height:100%;display:block}
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -30,19 +40,21 @@ html[data-theme="system"]{--bg:#f6f8fa;--surface:#ffffff;--border:#d0d7de;--text
 .av-opt{cursor:pointer;border:2px solid transparent;border-radius:50%;padding:0;background:transparent}
 .av-opt:hover{background:transparent}
 .av-opt.sel{border-color:var(--accent)}
-pre.logview{background:var(--inset);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:12.8px;line-height:1.55;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
-#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99;background:var(--surface);color:var(--err);border:1px solid var(--err);border-radius:8px;padding:8px 18px;font-size:14px;display:none;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+pre.logview{background:var(--inset);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12.8px;line-height:1.55;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99;background:var(--surface);color:var(--err);border:1px solid var(--err);border-radius:12px;padding:8px 18px;font-size:14px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 #menu-btn{display:none}
 .sb-overlay{display:none}
-a{color:var(--link)}.wrap{max-width:1080px;margin:0 auto;padding:24px 16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px}
+a{color:var(--link)}.wrap{max-width:1240px;margin:0 auto;padding:0 28px 26px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
 h1{font-size:19px;font-weight:800;margin:0 0 16px}h2{font-size:15.5px;margin:0 0 12px}
-input,select{width:100%;padding:9px 10px;margin:6px 0 12px;background:var(--inset);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px}
+input,select{width:100%;padding:9px 10px;margin:6px 0 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px}
+input:not([type="checkbox"]):focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
 label{font-size:13px}
 label:has(>input[type="checkbox"]){font-size:14.5px}
-button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;font-size:14px;line-height:20px;white-space:nowrap;flex-shrink:0}
-button:hover{background:var(--accent-hover)}button.danger{background:var(--danger)}button.danger:hover{background:var(--danger-hover)}button.ghost{background:var(--hover);border:1px solid var(--border);color:var(--text)}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{padding:8px;border-bottom:1px solid var(--hover);text-align:left;vertical-align:top}th{font-size:12px}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-size:14px;line-height:20px;white-space:nowrap;flex-shrink:0}
+button:hover{background:var(--accent-hover)}button.danger{background:var(--danger)}button.danger:hover{background:var(--danger-hover)}button.ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+button.ghost:hover{background:var(--surface-2)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{padding:8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{font-size:12px}
 .err{color:var(--err);min-height:20px}.ok{color:var(--ok)}.muted{color:var(--muted);font-size:12.5px}
 /* Font-size role alignment with the UI preview type scale: generic
    auxiliary text is .muted (12.5px); the roles below keep their own
@@ -55,9 +67,9 @@ table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{
 #cfg-body>p.muted:last-child{font-size:13px}
 .center{max-width:380px;margin:12vh auto}
 .row{display:flex;gap:16px;flex-wrap:wrap}.row .card{flex:1;min-width:240px}
-.stat{font-size:27px;font-weight:800}
+.stat{font-size:27px;font-weight:800;letter-spacing:-0.01em}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-nav button{background:var(--hover);border:1px solid var(--border)}nav button.active{background:var(--accent);border-color:var(--accent)}
+nav button{background:var(--surface-2);border:1px solid var(--border)}nav button.active{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 section{display:none}section.active{display:block}
 .dl{display:flex;gap:8px;align-items:center}.dl input{margin:0;min-width:0;flex:1}
 table.gent{table-layout:fixed}
@@ -105,15 +117,15 @@ td.trunc:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .table-wrapper td:nth-child(7)::before{content:var(--label-7) ": ";font-weight:600;color:var(--muted)}
 .table-wrapper td:nth-child(8)::before{content:var(--label-8) ": ";font-weight:600;color:var(--muted)}
 }
-code{background:var(--inset);padding:2px 6px;border-radius:4px;font-size:13px}
-.cap{display:flex;gap:8px;align-items:center}.cap img{height:54px;border:1px solid var(--border);border-radius:6px;background:#e8ecf1;display:block}.cap input{margin:0}
+code{background:var(--inset);padding:2px 6px;border-radius:6px;font-size:13px}
+.cap{display:flex;gap:8px;align-items:center}.cap img{height:54px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:block}.cap input{margin:0}
 .capbtn{background:transparent;border:0;padding:0;cursor:pointer}.capbtn:hover{background:transparent}
 .capq{font-size:18px;font-weight:600;white-space:nowrap}
 .linkbtn{background:none;border:0;color:var(--link);padding:0;font-size:13.5px;cursor:pointer;text-decoration:underline}.linkbtn:hover{background:none}
-.changelog{white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;background:var(--inset);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:13px;line-height:1.6}
+.changelog{white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;background:var(--inset);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;line-height:1.6}
 .langrow{display:flex;gap:6px;justify-content:flex-end;margin-bottom:12px}
-button.langbtn.active{background:var(--accent);border-color:var(--accent)}
-.badge{display:inline-block;background:var(--badge-bg);border:1px solid var(--accent);color:var(--link);border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:6px;white-space:nowrap}
+button.langbtn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.badge{display:inline-block;background:var(--badge-bg);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:11.5px;margin-left:6px;white-space:nowrap}
 footer{border-top:1px solid var(--border);margin-top:8px;padding:16px 0 8px}
 footer h2{font-size:14px}
 /* v46: sidebar layout (modern-web-guidance navigation-drawer guide,
@@ -121,7 +133,7 @@ footer h2{font-size:14px}
    screens and an icon rail on narrower ones; responsive-design guide:
    dynamic viewport units for the full-height sidebar). */
 .layout{display:flex;min-height:100vh}
-.sidebar{width:216px;flex-shrink:0;position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--surface);border-inline-end:1px solid var(--border)}
+.sidebar{width:250px;flex-shrink:0;position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--surface);border-inline-end:1px solid var(--border)}
 .sb-brand{display:flex;align-items:center;gap:10px;padding:16px 16px 12px}
 .sb-logo{flex-shrink:0;width:28px;height:28px;border-radius:6px;display:block}
 .topbar-logo{flex-shrink:0;width:24px;height:24px;border-radius:5px;display:block}
@@ -129,22 +141,24 @@ footer h2{font-size:14px}
 .auth-logo{flex-shrink:0;width:30px;height:30px;border-radius:6px;display:block}
 .sb-brand h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 8px;margin:0}
-.nav-group-label{padding:10px 10px 4px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sidebar nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:9px 10px;color:var(--text);font-size:14.5px;font-weight:600}
+.nav-group-label{padding:10px 10px 4px;font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 10px;color:var(--text);font-size:14.5px;font-weight:600}
 .sidebar nav button:hover{background:var(--hover)}
-.sidebar nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.sidebar nav button.active:hover{background:var(--accent-hover)}
+.sidebar nav button.active{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.sidebar nav button.active:hover{background:var(--accent-soft)}
 .nav-ic{flex-shrink:0;width:16px;height:16px}
 .nav-ic svg{width:16px;height:16px;display:block}
 .nav-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sb-collapse{margin:8px;border:1px solid var(--border);background:var(--hover);border-radius:6px;padding:8px;cursor:pointer;color:var(--text)}
-.sb-collapse:hover{background:var(--border)}
+.sb-collapse{margin:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px;cursor:pointer;color:var(--text)}
+.sb-collapse:hover{background:var(--accent-soft)}
 .sidebar.collapsed{width:60px}
 .sidebar.collapsed .sb-brand h1,.sidebar.collapsed .nav-label,.sidebar.collapsed .nav-group-label{display:none}
 .sidebar.collapsed .sb-brand{justify-content:center;padding:16px 0 12px}
 .sidebar.collapsed nav button{justify-content:center;padding:9px 0}
 .main{flex:1;min-width:0}
-.topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+/* Preview-style topbar: full-bleed sticky bar over the page
+   background, translucent with a backdrop blur (not a solid strip). */
+.topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:30;background:var(--topbar-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border);margin:0 -28px 20px;padding:14px 28px}
 .topbar-title{font-size:19px;font-weight:800;margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Under 1024px the sidebar is an icon rail by CSS (same look as
    .collapsed, so the two rule sets must stay in sync) and the
@@ -161,7 +175,7 @@ footer h2{font-size:14px}
 #who{display:none}
 /* Phone: the sidebar becomes a drawer (navigation-drawer guide):
    off-canvas until the topbar menu button opens it, with a scrim. */
-.sidebar{position:fixed;inset-inline-start:0;top:0;z-index:40;width:216px;transform:translateX(-105%);transition:transform .2s ease}
+.sidebar{position:fixed;inset-inline-start:0;top:0;z-index:40;width:250px;transform:translateX(-105%);transition:transform .2s ease}
 .sidebar .sb-brand h1,.sidebar .nav-label,.sidebar .nav-group-label{display:block}
 .sidebar .sb-brand{justify-content:flex-start;padding:16px 16px 12px}
 .sidebar nav button{justify-content:flex-start;padding:9px 10px}
@@ -172,7 +186,24 @@ footer h2{font-size:14px}
 }
 @media (max-width:640px){
 .stat{font-size:23px}
+.wrap{padding:0 14px 18px}
+.topbar{margin:0 -14px 16px;padding:12px 14px}
 }
+/* Settings toggles: the settings/update checkboxes render as
+   preview-style switches. Same input element, same id, same change
+   behaviour — only the presentation changes (appearance:none). */
+input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:40px;height:23px;border-radius:999px;background:var(--switch-off);border:1px solid var(--switch-off);padding:0;margin:0;position:relative;cursor:pointer;flex-shrink:0;vertical-align:middle;transition:background .15s ease,border-color .15s ease}
+input[type="checkbox"]::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s ease}
+input[type="checkbox"]:checked{background:var(--accent);border-color:var(--accent)}
+input[type="checkbox"]:checked::after{transform:translateX(17px)}
+input[type="checkbox"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type="checkbox"]:disabled{opacity:.5;cursor:default}
+/* Device status pill + OS chip (preview table language). */
+.pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12.5px;line-height:1.5;white-space:nowrap}
+.pill.on{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
+.pill.off{background:var(--surface-2);color:var(--text-2)}
+.os-chip{display:inline-block;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:1px 8px;font-size:12.5px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+dialog::backdrop{background:rgba(10,14,20,.45)}
 "#;
 
 // Shared i18n dictionary + helpers, injected into every page by page().
@@ -2262,7 +2293,7 @@ var qrcode = function() {
 <button id="who-av" title="头像" data-i18n-title="av.title"></button><span id="who" class="muted"></span><select id="theme-sel" style="width:auto;margin:0" aria-label="主题"><option value="light" data-i18n="theme.light">浅色</option><option value="dark" data-i18n="theme.dark">深色</option><option value="system" data-i18n="theme.system">跟随系统</option></select><button class="langbtn ghost" data-lang="zh">中文</button><button class="langbtn ghost" data-lang="en">English</button><button class="ghost" id="pwdchg" data-i18n="pwd.title">修改密码</button><button class="ghost" id="logout" data-i18n="app.logout">退出</button>
 </div>
 <div id="toast" role="status"></div>
-<dialog id="av-dialog" style="border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);max-width:420px;width:92vw;padding:20px">
+<dialog id="av-dialog" style="border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);max-width:420px;width:92vw;padding:20px">
 <h2 data-i18n="av.title" style="margin-top:0">更换头像</h2>
 <div class="av-grid" id="av-grid"></div>
 <label data-i18n="av.upload">上传图片</label><input type="file" id="av-file" accept="image/*">
@@ -2362,7 +2393,7 @@ var qrcode = function() {
 <div id="cfg-body" data-i18n="app.loading">加载中…</div></div>
 <div class="card"><h2 data-i18n="dl.title">其他平台下载</h2>
 <p class="muted" data-i18n="dl.desc">其他平台请下载官方 RustDesk 客户端，安装后按上方「官方客户端手动配置」填写服务器地址与密钥，即可登录本服务器的账号使用。默认显示官方直链；勾选「镜像加速」后切换为经 GitHub 镜像下载的加速链接（iOS 为 App Store 直链，不受影响）。</p>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dl-mirror" style="width:auto;margin:0"> <span data-i18n="dl.mirror">镜像加速</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dl-mirror"> <span data-i18n="dl.mirror">镜像加速</span></label>
 <div id="dl-body" data-i18n="app.loading">加载中…</div></div>
 </section>
 
@@ -2375,20 +2406,20 @@ var qrcode = function() {
 <input id="set-api" placeholder="可空" data-i18n-ph="set.api_ph">
 <label data-i18n="set.mirror_label">GitHub 加速镜像前缀（可空，下载官方客户端模板时优先使用；内置多个公共镜像自动轮询，最后直连）</label>
 <input id="set-mirror" placeholder="如 https://gh-proxy.com" data-i18n-ph="set.mirror_ph">
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-hide" style="width:auto;margin:0"> <span data-i18n="set.hide">在客户端隐藏服务器/密钥设置（通过心跳下发）</span></label>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-allowreg" style="width:auto;margin:0"> <span data-i18n="set.allowreg">允许开放注册（任何人可自助注册账号）</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-hide"> <span data-i18n="set.hide">在客户端隐藏服务器/密钥设置（通过心跳下发）</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-allowreg"> <span data-i18n="set.allowreg">允许开放注册（任何人可自助注册账号）</span></label>
 <p class="muted" data-i18n="set.allowreg_note">关闭后，任何人无法自助注册；管理员在「用户管理」可建号。公网部署建议关闭。</p>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-allowrc" style="width:auto;margin:0"> <span data-i18n="set.allowrc">允许远程修改配置（通过心跳下发到所有客户端）</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-allowrc"> <span data-i18n="set.allowrc">允许远程修改配置（通过心跳下发到所有客户端）</span></label>
 <p class="muted" data-i18n="set.allowrc_note">开启后，控制端可以操作被控端的 RustDesk 客户端界面与设置（包括改密码、改配置），不用再逐台到被控端本地勾选。仅在自有设备上开启；已在本机手动改过这一项的客户端以本机设置为准。</p>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-mustlogin" style="width:auto;margin:0"> <span data-i18n="set.mustlogin">必须登录（所有客户端必须登录后才能连接）</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-mustlogin"> <span data-i18n="set.mustlogin">必须登录（所有客户端必须登录后才能连接）</span></label>
 <p class="muted" data-i18n="set.mustlogin_note">开启后，未登录的客户端（没有账号登录或登录已失效）无法发起任何连接，包括直连与中继；纯 ID+Key（无账号）部署请勿开启。</p>
 <h2 style="margin-top:20px" data-i18n="lset.title">登录锁定</h2>
 <label data-i18n="lset.strategy">锁定策略</label>
 <select id="set-lock-strategy"><option value="ip_first" data-i18n="lset.ip_first">优先锁 IP（公网来源计 IP，内网来源计账号）</option><option value="both" data-i18n="lset.both">IP 与账号都计</option></select>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-lock-ip-en" style="width:auto;margin:0"> <span data-i18n="lset.ip_en">启用 IP 锁定</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-lock-ip-en"> <span data-i18n="lset.ip_en">启用 IP 锁定</span></label>
 <label data-i18n="lset.ip_max">IP 失败次数上限</label><input id="set-lock-ip-max" type="number" min="1" max="100000">
 <label data-i18n="lset.ip_secs">IP 锁定时长（秒）</label><input id="set-lock-ip-secs" type="number" min="60" max="43200">
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-lock-acct-en" style="width:auto;margin:0"> <span data-i18n="lset.acct_en">启用账号锁定</span></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="set-lock-acct-en"> <span data-i18n="lset.acct_en">启用账号锁定</span></label>
 <label data-i18n="lset.acct_max">账号失败次数上限</label><input id="set-lock-acct-max" type="number" min="1" max="1000">
 <label data-i18n="lset.acct_secs">账号锁定基础时长（秒，连续触发翻倍）</label><input id="set-lock-acct-secs" type="number" min="60" max="43200">
 <label data-i18n="lset.window">失败计数窗口（秒）</label><input id="set-lock-window" type="number" min="60" max="86400">
@@ -2415,11 +2446,11 @@ var qrcode = function() {
 <p class="muted" id="upd-current" data-i18n="set.upd_loading">读取中…</p>
 <div class="err" id="upd-err"></div>
 <button id="upd-check" data-i18n="set.upd_check">检测更新</button>
-<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="upd-prerelease" style="width:auto;margin:0"> <span data-i18n="set.upd_prerelease">检测预览版</span></label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="upd-prerelease"> <span data-i18n="set.upd_prerelease">检测预览版</span></label>
 <div id="upd-result" style="display:none;margin-top:12px"></div>
 <div id="upd-prog" style="display:none;margin-top:12px">
-<div style="background:#0d1117;border:1px solid #30363d;border-radius:6px;height:14px;overflow:hidden">
-<div id="upd-bar" style="height:100%;width:0%;background:#1f6feb;transition:width .5s"></div>
+<div style="background:var(--inset);border:1px solid var(--border);border-radius:10px;height:14px;overflow:hidden">
+<div id="upd-bar" style="height:100%;width:0%;background:var(--accent);transition:width .5s"></div>
 </div>
 <p class="muted" id="upd-detail"></p>
 </div>
@@ -2774,7 +2805,7 @@ async function loadDevices(){
   $('dev-updated').textContent=t('dev.updated')+new Date().toLocaleTimeString();
   if(!j.devices.length){$('dev-list').innerHTML='<p class="muted">'+t('dev.empty')+'</p>';}
   else{$('dev-list').innerHTML=tableOpen(t('dev.title'),[t('dev.id'),t('dev.status'),t('dev.hostname'),t('dev.os'),t('dev.owner'),t('dev.version'),t('dev.last_seen'),t('dev.last_relay')],820,'','<colgroup><col style="width:10%"><col style="width:8%"><col style="width:18%"><col style="width:13%"><col style="width:9%"><col style="width:7%"><col style="width:18%"><col style="width:17%"></colgroup>')+
-    j.devices.map(d=>`<tr><td>${esc(d.device_id)}</td><td>${(j.now-d.last_seen)<300?'<span class="ok">'+t('dev.online')+'</span>':'<span class="muted">'+t('dev.offline')+'</span>'}</td><td class="trunc" title="${esc(d.hostname||'')}">${esc(d.hostname||'')}</td><td class="trunc" title="${esc(d.os||'')}">${esc(d.os||'')}</td><td class="trunc" title="${esc(d.username||t('dev.unbound'))}">${d.username?esc(d.username):'<span class=muted>'+t('dev.unbound')+'</span>'}</td><td>${esc(d.version||'')}</td><td class="trunc" title="${esc(new Date(d.last_seen*1000).toLocaleString())}">${new Date(d.last_seen*1000).toLocaleString()}</td><td class="trunc" title="${esc(d.last_relay||'-')}">${esc(d.last_relay||'-')}</td></tr>`).join('')+TABLE_CLOSE;}
+    j.devices.map(d=>`<tr><td>${esc(d.device_id)}</td><td>${(j.now-d.last_seen)<300?'<span class="pill on">'+t('dev.online')+'</span>':'<span class="pill off">'+t('dev.offline')+'</span>'}</td><td class="trunc" title="${esc(d.hostname||'')}">${esc(d.hostname||'')}</td><td class="trunc" title="${esc(d.os||'')}"><span class="os-chip">${esc(d.os||'')}</span></td><td class="trunc" title="${esc(d.username||t('dev.unbound'))}">${d.username?esc(d.username):'<span class=muted>'+t('dev.unbound')+'</span>'}</td><td>${esc(d.version||'')}</td><td class="trunc" title="${esc(new Date(d.last_seen*1000).toLocaleString())}">${new Date(d.last_seen*1000).toLocaleString()}</td><td class="trunc" title="${esc(d.last_relay||'-')}">${esc(d.last_relay||'-')}</td></tr>`).join('')+TABLE_CLOSE;}
   renderRelays(j.relays||[]);
   if(ME&&ME.is_admin)loadRelayLinks();
 }
@@ -2810,7 +2841,7 @@ async function loadAudit(page){
       const dur=open?fmtDur(Date.now()/1000-s.started_at):fmtDur(s.duration_sec);
       const relay=s.relayed===true?t('aud.relayed'):s.relayed===false?t('aud.direct'):t('aud.unknown');
       const closedMark=s.closed_by==='stale'?' <span class="muted">'+t('aud.closed_stale')+'</span>':s.closed_by==='offline'?' <span class="muted">'+t('aud.closed_offline')+'</span>':'';
-      return `<tr><td class="trunc" title="${esc(new Date(s.started_at*1000).toLocaleString())}">${new Date(s.started_at*1000).toLocaleString()}</td><td>${whoCell(s.controller_id,s.controller_name,s.controller_username)}</td><td>${whoCell(s.device_id,s.controlled_hostname,s.controlled_username)}</td><td class="trunc" title="${esc(s.controller_ip||'-')}">${esc(s.controller_ip||'-')}</td><td>${relay}</td><td class="nowrap">${dur}</td><td>${open?'<span class="ok">'+t('aud.open')+'</span>':'<span class="muted">'+t('aud.closed')+'</span>'+closedMark}</td></tr>`;
+      return `<tr><td class="trunc" title="${esc(new Date(s.started_at*1000).toLocaleString())}">${new Date(s.started_at*1000).toLocaleString()}</td><td>${whoCell(s.controller_id,s.controller_name,s.controller_username)}</td><td>${whoCell(s.device_id,s.controlled_hostname,s.controlled_username)}</td><td class="trunc" title="${esc(s.controller_ip||'-')}">${esc(s.controller_ip||'-')}</td><td>${relay}</td><td class="nowrap">${dur}</td><td>${open?'<span class="pill on">'+t('aud.open')+'</span>':'<span class="pill off">'+t('aud.closed')+'</span>'+closedMark}</td></tr>`;
     }).join('')+TABLE_CLOSE;}
   const pages=Math.max(1,Math.ceil(j.total/j.per_page));
   $('aud-pager').innerHTML='<button class="ghost" id="aud-prev"'+(AUDIT_PAGE<=1?' disabled':'')+'>'+t('aud.prev')+'</button> <span class="muted">'+t('aud.page').replace('{p}',AUDIT_PAGE).replace('{n}',pages).replace('{t}',j.total)+'</span> <button class="ghost" id="aud-next"'+(AUDIT_PAGE>=pages?' disabled':'')+'>'+t('aud.next')+'</button>';
@@ -2839,7 +2870,7 @@ function renderRelays(relays){
   const el=$('relay-list'); if(!el)return;
   if(!relays.length){el.innerHTML='<p class="muted">'+t('relay.empty')+'</p>';return;}
   el.innerHTML=tableOpen(t('relay.title'),[t('relay.node'),t('relay.status'),t('relay.address'),t('relay.port'),t('relay.sessions'),t('relay.throughput'),t('relay.last_hb')],760,'','<colgroup><col style="width:17%"><col style="width:10%"><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:13%"><col style="width:19%"></colgroup>')+
-    relays.map(r=>`<tr><td><a href="javascript:void(0)" onclick="showRelay(${r.id})">${esc(r.name)}</a><span class="badge">${t('relay.badge')}</span></td><td>${r.online?'<span class="ok">'+t('relay.online')+'</span>':'<span class="muted">'+t('relay.offline')+'</span>'}</td><td class="trunc" title="${esc(r.address||r.public_ip||r.last_ip||'')}">${esc(r.address||r.public_ip||r.last_ip||'')}</td><td>${r.listen_port||'-'}</td><td>${r.sessions}</td><td>${r.total_kbps} kb/s</td><td class="trunc" title="${r.last_heartbeat?esc(new Date(r.last_heartbeat*1000).toLocaleString()):t('relay.never')}">${r.last_heartbeat?new Date(r.last_heartbeat*1000).toLocaleString():t('relay.never')}</td></tr>`).join('')+TABLE_CLOSE;
+    relays.map(r=>`<tr><td><a href="javascript:void(0)" onclick="showRelay(${r.id})">${esc(r.name)}</a><span class="badge">${t('relay.badge')}</span></td><td>${r.online?'<span class="pill on">'+t('relay.online')+'</span>':'<span class="pill off">'+t('relay.offline')+'</span>'}</td><td class="trunc" title="${esc(r.address||r.public_ip||r.last_ip||'')}">${esc(r.address||r.public_ip||r.last_ip||'')}</td><td>${r.listen_port||'-'}</td><td>${r.sessions}</td><td>${r.total_kbps} kb/s</td><td class="trunc" title="${r.last_heartbeat?esc(new Date(r.last_heartbeat*1000).toLocaleString()):t('relay.never')}">${r.last_heartbeat?new Date(r.last_heartbeat*1000).toLocaleString():t('relay.never')}</td></tr>`).join('')+TABLE_CLOSE;
 }
 async function loadRelayLinks(){
   let j; try{ j=await api('/api/admin/relays/reg-tokens'); }catch(e){ if(e.message!=='unauth')$('relay-links').innerHTML='<p class="err">'+t('relay.load_fail')+'</p>'; return; }
