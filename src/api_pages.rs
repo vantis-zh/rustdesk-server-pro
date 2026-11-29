@@ -24,9 +24,9 @@ pub const CSS: &str = r#"
    blue tint of the dark surface). Legacy names are kept as aliases
    (--muted = --text-2, --inset / --hover / --thead = --surface-2,
    --badge-bg = --accent-soft) so existing rules keep working. */
-html[data-theme="light"]{--bg:#f3f5f7;--surface:#ffffff;--surface-2:#edf0f3;--border:#e0e5ea;--text:#131820;--text-2:#57616e;--text-3:#8b95a1;--accent:#1c64d8;--accent-hover:#1859b8;--accent-soft:#e3edfc;--link:#1c64d8;--muted:#57616e;--inset:#edf0f3;--hover:#edf0f3;--thead:#edf0f3;--badge-bg:#e3edfc;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--switch-off:#cbd4de;--topbar-bg:rgba(243,245,247,.82);--shadow:0 1px 2px rgba(19,24,32,.05),0 1px 3px rgba(19,24,32,.04);--radius:14px;color-scheme:light}
+html[data-theme="light"]{--bg:#f3f5f7;--surface:#ffffff;--surface-2:#edf0f3;--border:#e0e5ea;--text:#131820;--text-2:#57616e;--text-3:#8b95a1;--accent:#3b82f6;--accent-hover:#2f7cf6;--accent-soft:#e7effd;--link:#3b82f6;--muted:#57616e;--inset:#edf0f3;--hover:#edf0f3;--thead:#edf0f3;--badge-bg:#e7effd;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--switch-off:#cbd4de;--topbar-bg:rgba(243,245,247,.82);--shadow:0 1px 2px rgba(19,24,32,.05),0 1px 3px rgba(19,24,32,.04);--radius:14px;color-scheme:light}
 html[data-theme="dark"]{--bg:#0c1015;--surface:#141a21;--surface-2:#1c242e;--border:#232c37;--text:#e9edf1;--text-2:#9aa7b4;--text-3:#687482;--accent:#5b93ff;--accent-hover:#7fabff;--accent-soft:#1d2b45;--link:#5b93ff;--muted:#9aa7b4;--inset:#1c242e;--hover:#1c242e;--thead:#1c242e;--badge-bg:#1d2b45;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--switch-off:#2a3542;--topbar-bg:rgba(12,16,21,.8);--shadow:0 1px 2px rgba(0,0,0,.35);--radius:14px;color-scheme:dark}
-html[data-theme="system"]{--bg:#f3f5f7;--surface:#ffffff;--surface-2:#edf0f3;--border:#e0e5ea;--text:#131820;--text-2:#57616e;--text-3:#8b95a1;--accent:#1c64d8;--accent-hover:#1859b8;--accent-soft:#e3edfc;--link:#1c64d8;--muted:#57616e;--inset:#edf0f3;--hover:#edf0f3;--thead:#edf0f3;--badge-bg:#e3edfc;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--switch-off:#cbd4de;--topbar-bg:rgba(243,245,247,.82);--shadow:0 1px 2px rgba(19,24,32,.05),0 1px 3px rgba(19,24,32,.04);--radius:14px;color-scheme:light}
+html[data-theme="system"]{--bg:#f3f5f7;--surface:#ffffff;--surface-2:#edf0f3;--border:#e0e5ea;--text:#131820;--text-2:#57616e;--text-3:#8b95a1;--accent:#3b82f6;--accent-hover:#2f7cf6;--accent-soft:#e7effd;--link:#3b82f6;--muted:#57616e;--inset:#edf0f3;--hover:#edf0f3;--thead:#edf0f3;--badge-bg:#e7effd;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--switch-off:#cbd4de;--topbar-bg:rgba(243,245,247,.82);--shadow:0 1px 2px rgba(19,24,32,.05),0 1px 3px rgba(19,24,32,.04);--radius:14px;color-scheme:light}
 @media (prefers-color-scheme: dark){html[data-theme="system"]{--bg:#0c1015;--surface:#141a21;--surface-2:#1c242e;--border:#232c37;--text:#e9edf1;--text-2:#9aa7b4;--text-3:#687482;--accent:#5b93ff;--accent-hover:#7fabff;--accent-soft:#1d2b45;--link:#5b93ff;--muted:#9aa7b4;--inset:#1c242e;--hover:#1c242e;--thead:#1c242e;--badge-bg:#1d2b45;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--switch-off:#2a3542;--topbar-bg:rgba(12,16,21,.8);--shadow:0 1px 2px rgba(0,0,0,.35);--radius:14px;color-scheme:dark}}
 /* Self-hosted Manrope (variable, wght 200..800) served by hbbs at
    /fonts/manrope.woff2; no external font CDN is ever referenced. */
@@ -46,7 +46,7 @@ pre.logview{background:var(--inset);border:1px solid var(--border);border-radius
 .sb-overlay{display:none}
 a{color:var(--link)}.wrap{max-width:1240px;margin:0 auto;padding:0 28px 26px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
-h1{font-size:19px;font-weight:800;margin:0 0 16px}h2{font-size:15.5px;margin:0 0 12px}
+h1{font-size:19px;font-weight:600;margin:0 0 16px}h2{font-size:15.5px;margin:0 0 12px}
 input,select{width:100%;padding:9px 10px;margin:6px 0 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px}
 input:not([type="checkbox"]):focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
 label{font-size:13px}
@@ -54,7 +54,7 @@ label:has(>input[type="checkbox"]){font-size:14.5px}
 button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-size:14px;line-height:20px;white-space:nowrap;flex-shrink:0}
 button:hover{background:var(--accent-hover)}button.danger{background:var(--danger)}button.danger:hover{background:var(--danger-hover)}button.ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
 button.ghost:hover{background:var(--surface-2)}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{padding:8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{font-size:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{padding:8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{font-size:12px;font-weight:500}
 .err{color:var(--err);min-height:20px}.ok{color:var(--ok)}.muted{color:var(--muted);font-size:12.5px}
 /* Font-size role alignment with the UI preview type scale: generic
    auxiliary text is .muted (12.5px); the roles below keep their own
@@ -67,7 +67,7 @@ table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{
 #cfg-body>p.muted:last-child{font-size:13px}
 .center{max-width:380px;margin:12vh auto}
 .row{display:flex;gap:16px;flex-wrap:wrap}.row .card{flex:1;min-width:240px}
-.stat{font-size:27px;font-weight:800;letter-spacing:-0.01em}
+.stat{font-size:27px;font-weight:600;letter-spacing:-0.01em}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 nav button{background:var(--surface-2);border:1px solid var(--border)}nav button.active{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 section{display:none}section.active{display:block}
@@ -108,19 +108,19 @@ td.trunc:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .table-wrapper tr{margin-block-end:1.5rem;border:1px solid var(--border)}
 .table-wrapper tbody th{position:sticky;inset-block-start:0;z-index:2;background:var(--thead)}
 .table-wrapper td.trunc,.table-wrapper td.nowrap{white-space:normal;overflow:visible;text-overflow:clip}
-.table-wrapper td:nth-child(1)::before{content:var(--label-1) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(2)::before{content:var(--label-2) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(3)::before{content:var(--label-3) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(4)::before{content:var(--label-4) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(5)::before{content:var(--label-5) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(6)::before{content:var(--label-6) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(7)::before{content:var(--label-7) ": ";font-weight:600;color:var(--muted)}
-.table-wrapper td:nth-child(8)::before{content:var(--label-8) ": ";font-weight:600;color:var(--muted)}
+.table-wrapper td:nth-child(1)::before{content:var(--label-1) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(2)::before{content:var(--label-2) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(3)::before{content:var(--label-3) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(4)::before{content:var(--label-4) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(5)::before{content:var(--label-5) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(6)::before{content:var(--label-6) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(7)::before{content:var(--label-7) ": ";font-weight:500;color:var(--muted)}
+.table-wrapper td:nth-child(8)::before{content:var(--label-8) ": ";font-weight:500;color:var(--muted)}
 }
 code{background:var(--inset);padding:2px 6px;border-radius:6px;font-size:13px}
 .cap{display:flex;gap:8px;align-items:center}.cap img{height:54px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:block}.cap input{margin:0}
 .capbtn{background:transparent;border:0;padding:0;cursor:pointer}.capbtn:hover{background:transparent}
-.capq{font-size:18px;font-weight:600;white-space:nowrap}
+.capq{font-size:18px;font-weight:500;white-space:nowrap}
 .linkbtn{background:none;border:0;color:var(--link);padding:0;font-size:13.5px;cursor:pointer;text-decoration:underline}.linkbtn:hover{background:none}
 .changelog{white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;background:var(--inset);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;line-height:1.6}
 .langrow{display:flex;gap:6px;justify-content:flex-end;margin-bottom:12px}
@@ -142,7 +142,7 @@ footer h2{font-size:14px}
 .sb-brand h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 8px;margin:0}
 .nav-group-label{padding:10px 10px 4px;font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sidebar nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 10px;color:var(--text);font-size:14.5px;font-weight:600}
+.sidebar nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 10px;color:var(--text);font-size:14.5px;font-weight:500}
 .sidebar nav button:hover{background:var(--hover)}
 .sidebar nav button.active{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .sidebar nav button.active:hover{background:var(--accent-soft)}
@@ -159,7 +159,47 @@ footer h2{font-size:14px}
 /* Preview-style topbar: full-bleed sticky bar over the page
    background, translucent with a backdrop blur (not a solid strip). */
 .topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:30;background:var(--topbar-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border);margin:0 -28px 20px;padding:14px 28px}
-.topbar-title{font-size:19px;font-weight:800;margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-title{font-size:19px;font-weight:600;margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* No bold anywhere: weights cap at 600 (headings/stats), with
+   emphasis elements included so JS-rendered markup follows too. */
+b,strong{font-weight:600}
+/* Topbar icon buttons (theme cycle, language toggle): the current
+   state is carried by the icon + title/aria-label, not text. */
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0}
+.iconbtn svg{width:18px;height:18px;display:block}
+/* Topbar user menu: the avatar + username chip opens a dropdown
+   holding the avatar / change-password / logout entries. */
+.user-menu-wrap{position:relative}
+.user-chip{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid transparent;border-radius:10px;padding:4px 8px 4px 4px;color:var(--text)}
+.user-chip:hover{background:var(--surface-2)}
+.user-chip .caret{flex-shrink:0;color:var(--text-3)}
+.user-menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);min-width:160px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;z-index:50}
+.user-menu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:8px 10px;color:var(--text);font-size:14px}
+.user-menu button:hover{background:var(--surface-2)}
+.user-menu button svg{width:16px;height:16px;flex-shrink:0}
+.user-menu button.danger{color:var(--danger)}
+.user-menu{min-width:212px}
+.um-head{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.um-name{font-size:14px;font-weight:500;line-height:1.35;white-space:nowrap}
+.um-sub{font-size:12px;color:var(--text-3);line-height:1.35;white-space:nowrap}
+/* Topbar search: input with a results dropdown (devices + users). */
+.search-wrap{position:relative}
+.search-wrap input{width:230px;margin:0;padding-inline-start:32px;background:var(--surface)}
+.search-ic{position:absolute;inset-inline-start:9px;top:50%;transform:translateY(-50%);color:var(--text-3);display:inline-flex;pointer-events:none}
+.search-ic svg{width:15px;height:15px;display:block}
+.search-results{position:absolute;inset-inline-end:0;top:calc(100% + 6px);width:320px;max-width:86vw;max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;z-index:50}
+.srch-group{padding:7px 10px 3px;font-size:11.5px;color:var(--text-3)}
+.srch-item{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:7px 10px;color:var(--text);font-size:14px;cursor:pointer}
+.srch-item:hover{background:var(--surface-2)}
+.srch-item .sub{display:block;font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch-empty{padding:9px 10px;font-size:13px;color:var(--text-3)}
+.srch-hit td{background:var(--accent-soft)}
+/* Overview stat cards: soft tinted icon block (preview language). */
+.stat-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.stat-ic svg{width:20px;height:20px;display:block}
+.ic-blue{background:rgba(59,130,246,.13);color:#2f7cf6}
+.ic-green{background:rgba(34,197,94,.14);color:#16a34a}
+.ic-orange{background:rgba(245,158,11,.16);color:#d97706}
 /* Under 1024px the sidebar is an icon rail by CSS (same look as
    .collapsed, so the two rule sets must stay in sync) and the
    collapse toggle is hidden; the rail keeps every nav entry one
@@ -213,7 +253,8 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
 // single quotes and contain no ASCII apostrophes.
 const I18N_JS: &str = r#"<script>
 const I18N={zh:{
-'app.title':'RustDesk 服务控制台','app.logout':'退出','app.loading':'加载中…',
+'app.title':'RustDesk 服务控制台','app.logout':'退出登录','app.loading':'加载中…',
+'search.ph':'搜索设备 / 用户 / IP','search.devices':'设备','search.users':'用户','search.empty':'无结果',
 'app.load_failed':'加载失败','app.colon':'：','app.period':'。','app.retry':'重试',
 'app.po':'（','app.pc':'）',
 'app.unknown_err':'未知错误','app.network_err':'网络错误，请重试','app.op_failed':'操作失败',
@@ -241,7 +282,7 @@ const I18N={zh:{
 'nav.expand':'展开侧边栏','nav.label':'主导航',
 'nav.relays':'中继节点','nav.logs':'日志管理',
 'theme.light':'浅色','theme.dark':'深色','theme.system':'跟随系统',
-'av.title':'更换头像','av.upload':'上传图片','av.bad_image':'图片读取失败',
+'av.title':'修改头像','av.upload':'上传图片','av.bad_image':'图片读取失败',
 'log.op_title':'操作日志','log.user_ph':'账号','log.all_actions':'全部动作','log.clear':'清空','log.clear_confirm':'清空全部操作日志？删除不可恢复。','log.empty':'暂无记录','log.time':'时间','log.ip':'来源 IP','log.action':'动作','log.detail':'详情','log.srv_title':'服务端日志','log.srv_pick':'选择要查看的日志文件',
 'log.act.login_ok':'登录成功','log.act.login_fail':'登录失败','log.act.logout':'退出','log.act.change_password':'修改密码','log.act.reset_password':'重置密码','log.act.create_user':'新建用户','log.act.delete_user':'删除用户','log.act.settings_save':'修改设置','log.act.gen_client':'生成客户端','log.act.delete_gen_client':'删除生成记录','log.act.delete_token':'删除 API key','log.act.delete_relay':'删除中继节点','log.act.unlock':'解除锁定','log.act.oplog_clear':'清空操作日志',
 'lock.title':'被锁定 IP 与账号','lock.empty':'当前没有被锁定的 IP 或账号','lock.kind':'类型','lock.kind_ip':'IP','lock.kind_account':'账号','lock.key':'IP / 账号','lock.until':'到期时间','lock.level':'锁定级别','lock.unlock':'解除锁定','lock.admin_only':'权限不足！',
@@ -385,6 +426,7 @@ const I18N={zh:{
 'about.title':'关于项目','about.intro':'自托管远程桌面服务端，内置账号体系、网页控制台、客户端生成、中继节点管理与连接审计。基于开源 RustDesk Server。','about.home_label':'项目主页：'
 },en:{
 'app.title':'RustDesk Server Console','app.logout':'Sign out','app.loading':'Loading…',
+'search.ph':'Search devices / users / IP','search.devices':'Devices','search.users':'Users','search.empty':'No results',
 'app.load_failed':'Load failed','app.colon':': ','app.period':'. ','app.retry':'Retry',
 'app.po':'(','app.pc':')',
 'app.unknown_err':'Unknown error','app.network_err':'Network error, please retry',
@@ -2290,11 +2332,11 @@ var qrcode = function() {
 <div class="topbar">
 <button class="ghost" id="menu-btn" aria-label="菜单"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
 <img class="topbar-logo" src="/logo.png" alt="" aria-hidden="true"><span class="topbar-title" id="topbar-title">概览</span>
-<button id="who-av" title="头像" data-i18n-title="av.title"></button><span id="who" class="muted"></span><select id="theme-sel" style="width:auto;margin:0" aria-label="主题"><option value="light" data-i18n="theme.light">浅色</option><option value="dark" data-i18n="theme.dark">深色</option><option value="system" data-i18n="theme.system">跟随系统</option></select><button class="langbtn ghost" data-lang="zh">中文</button><button class="langbtn ghost" data-lang="en">English</button><button class="ghost" id="pwdchg" data-i18n="pwd.title">修改密码</button><button class="ghost" id="logout" data-i18n="app.logout">退出</button>
+<div class="search-wrap"><span class="search-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg></span><input type="search" id="top-search" data-i18n-ph="search.ph" data-i18n-aria="search.ph" placeholder="搜索设备 / 用户 / IP" autocomplete="off"><div class="search-results" id="search-results" hidden></div></div><button type="button" class="ghost iconbtn" id="theme-btn"></button><button type="button" class="ghost iconbtn" id="lang-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4"/><path d="M8 1.8c1.7 1.8 2.5 3.9 2.5 6.2s-.8 4.4-2.5 6.2c-1.7-1.8-2.5-3.9-2.5-6.2S6.3 3.6 8 1.8z"/></svg></button><div class="user-menu-wrap"><button type="button" class="user-chip" id="user-menu-btn" aria-haspopup="true" aria-expanded="false"><span id="who-av"></span><span id="who" class="muted"></span><svg class="caret" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button><div class="user-menu" id="user-menu" hidden><div class="um-head"><span id="um-av"></span><div><div class="um-name" id="um-name"></div><div class="um-sub" id="um-sub"></div></div></div><button type="button" id="avamenu"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.4" r="2.6"/><path d="M3 13.4c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg><span data-i18n="av.title">修改头像</span></button><button type="button" id="pwdchg"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="8" r="3"/><path d="M8.5 8H14M11.5 8v2.5M14 8v1.8"/></svg><span data-i18n="pwd.title">修改密码</span></button><button type="button" id="logout" class="danger"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5H4.2A1.7 1.7 0 0 0 2.5 4.2v7.6A1.7 1.7 0 0 0 4.2 13.5H6"/><path d="M9.8 5.2 13 8l-3.2 2.8M12.8 8H6.5"/></svg><span data-i18n="app.logout">退出登录</span></button></div></div>
 </div>
 <div id="toast" role="status"></div>
 <dialog id="av-dialog" style="border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);max-width:420px;width:92vw;padding:20px">
-<h2 data-i18n="av.title" style="margin-top:0">更换头像</h2>
+<h2 data-i18n="av.title" style="margin-top:0">修改头像</h2>
 <div class="av-grid" id="av-grid"></div>
 <label data-i18n="av.upload">上传图片</label><input type="file" id="av-file" accept="image/*">
 <div class="err" id="av-err"></div>
@@ -2308,9 +2350,9 @@ var qrcode = function() {
 <button id="pwd-submit" data-i18n="pwd.submit">确认修改</button> <button class="ghost" id="pwd-cancel" data-i18n="app.cancel">取消</button></div>
 <section id="s-overview" class="active">
 <div class="row adminonly">
-<div class="card"><div class="muted" data-i18n="ov.users">注册用户</div><div class="stat" id="stat-users">-</div></div>
-<div class="card"><div class="muted" data-i18n="ov.devices">已绑定设备</div><div class="stat" id="stat-devices">-</div></div>
-<div class="card"><div class="muted" data-i18n="ov.peers">已注册终端（hbbs）</div><div class="stat" id="stat-peers">-</div></div>
+<div class="card"><div class="stat-ic ic-green"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.2" r="2.7"/><path d="M2.9 13.6c.6-2.8 2.7-4.3 5.1-4.3s4.5 1.5 5.1 4.3"/></svg></div><div class="muted" data-i18n="ov.users">注册用户</div><div class="stat" id="stat-users">-</div></div>
+<div class="card"><div class="stat-ic ic-blue"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="9" rx="1.2"/><path d="M6 13.8h4M8 11.5v2.3"/></svg></div><div class="muted" data-i18n="ov.devices">已绑定设备</div><div class="stat" id="stat-devices">-</div></div>
+<div class="card"><div class="stat-ic ic-orange"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="1.8" width="11" height="4.8" rx="1.2"/><rect x="2.5" y="9.4" width="11" height="4.8" rx="1.2"/><path d="M4.85 4.2h.1M4.85 11.8h.1"/></svg></div><div class="muted" data-i18n="ov.peers">已注册终端（hbbs）</div><div class="stat" id="stat-peers">-</div></div>
 </div>
 <div class="err" id="ov-err"></div>
 <div class="card"><h2 data-i18n="ov.about">说明</h2>
@@ -2436,7 +2478,7 @@ var qrcode = function() {
 <label data-i18n="set.tpl_ver_label">版本（可空 = 最新版）</label><input id="tpl-ver" placeholder="如 1.4.2" data-i18n-ph="set.tpl_ver_ph">
 <button id="tpl-btn" data-i18n="set.tpl_btn">下载/更新模板</button>
 <div id="tpl-prog" style="display:none;margin-top:12px">
-<div style="background:var(--inset);border:1px solid var(--border);border-radius:6px;height:14px;overflow:hidden">
+<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:6px;height:14px;overflow:hidden">
 <div id="tpl-bar" style="height:100%;width:0%;background:var(--accent);transition:width .5s"></div>
 </div>
 <p class="muted" id="tpl-detail"></p>
@@ -2449,7 +2491,7 @@ var qrcode = function() {
 <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="upd-prerelease"> <span data-i18n="set.upd_prerelease">检测预览版</span></label>
 <div id="upd-result" style="display:none;margin-top:12px"></div>
 <div id="upd-prog" style="display:none;margin-top:12px">
-<div style="background:var(--inset);border:1px solid var(--border);border-radius:10px;height:14px;overflow:hidden">
+<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;height:14px;overflow:hidden">
 <div id="upd-bar" style="height:100%;width:0%;background:var(--accent);transition:width .5s"></div>
 </div>
 <p class="muted" id="upd-detail"></p>
@@ -2540,6 +2582,7 @@ async function init(){
   routeFromHash();
 }
 window.__onLangChange=()=>{
+  syncThemeBtn();syncLangBtn();
   if(ME)$('who').textContent=ME.username+(ME.is_admin?t('app.who_admin'):'');
   const active=document.querySelector('nav button.active');
   const s=active?active.dataset.s:'overview';
@@ -2659,12 +2702,127 @@ function showToast(msg){
 }
 
 // ---- theme (light / dark / system, persisted in localStorage) ----
-const themeSel=$('theme-sel');
-try{themeSel.value=localStorage.getItem('rdp-theme')||'system';}catch(e){themeSel.value='system';}
-themeSel.onchange=()=>{
-  document.documentElement.dataset.theme=themeSel.value;
-  try{localStorage.setItem('rdp-theme',themeSel.value);}catch(e){}
+// The topbar control is an icon button: a click cycles
+// light -> dark -> system; the icon and title follow the mode.
+const THEME_MODES=['light','dark','system'];
+const THEME_ICONS={
+light:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.6v1.7M8 12.7v1.7M1.6 8h1.7M12.7 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2"/></svg>',
+dark:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 10.4A5.9 5.9 0 1 1 5.6 2.6a4.7 4.7 0 0 0 7.8 7.8z"/></svg>',
+system:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="9" rx="1.2"/><path d="M6 14.6h4M8 11.8v2.8"/></svg>'};
+let themeMode='system';
+try{themeMode=localStorage.getItem('rdp-theme')||'system';}catch(e){}
+if(THEME_MODES.indexOf(themeMode)<0)themeMode='system';
+function syncThemeBtn(){
+  const b=$('theme-btn'); if(!b)return;
+  b.innerHTML=THEME_ICONS[themeMode];
+  b.title=t('theme.'+themeMode);
+  b.setAttribute('aria-label',t('theme.'+themeMode));
+}
+$('theme-btn').onclick=()=>{
+  themeMode=THEME_MODES[(THEME_MODES.indexOf(themeMode)+1)%THEME_MODES.length];
+  document.documentElement.dataset.theme=themeMode;
+  try{localStorage.setItem('rdp-theme',themeMode);}catch(e){}
+  syncThemeBtn();
 };
+syncThemeBtn();
+
+// ---- language (topbar globe icon toggles zh <-> en) ----
+function syncLangBtn(){
+  const b=$('lang-btn'); if(!b)return;
+  const name=curLang()==='zh'?'中文':'English';
+  b.title=name;
+  b.setAttribute('aria-label',name);
+}
+$('lang-btn').onclick=()=>{setLang(curLang()==='zh'?'en':'zh');};
+syncLangBtn();
+
+// ---- topbar user menu (avatar / change password / logout) ----
+const userMenu=$('user-menu');
+const userMenuBtn=$('user-menu-btn');
+function closeUserMenu(){userMenu.hidden=true;userMenuBtn.setAttribute('aria-expanded','false');}
+userMenuBtn.onclick=e=>{
+  e.stopPropagation();
+  if(userMenu.hidden){userMenu.hidden=false;userMenuBtn.setAttribute('aria-expanded','true');}
+  else closeUserMenu();
+};
+document.addEventListener('click',e=>{
+  if(!userMenu.hidden&&!(e.target.closest&&e.target.closest('.user-menu-wrap')))closeUserMenu();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeUserMenu();});
+userMenu.addEventListener('click',()=>closeUserMenu());
+
+// ---- topbar search: devices + users from the console's own
+// account-scoped endpoints (same data the devices/users pages show).
+const searchInput=$('top-search');
+const searchBox=$('search-results');
+let searchTimer=null,searchSeq=0;
+function closeSearch(){searchBox.hidden=true;searchBox.innerHTML='';}
+async function runSearch(q){
+  const seq=++searchSeq;
+  let devs=[],users=[];
+  try{const j=await api('/api/devices'); if(j&&j.ok)devs=j.devices||[];}
+  catch(e){ if(e.message==='unauth')return; }
+  if(ME&&ME.is_admin){
+    try{const j=await api('/api/admin/users'); if(j&&j.ok)users=j.users||[];}
+    catch(e){ if(e.message==='unauth')return; }
+  }
+  if(seq!==searchSeq||document.activeElement!==searchInput)return;
+  const needle=q.toLowerCase();
+  const dm=devs.filter(d=>[d.device_id,d.hostname,d.username,d.last_relay].some(v=>(v||'').toLowerCase().includes(needle))).slice(0,6);
+  const um=users.filter(u=>(u.username||'').toLowerCase().includes(needle)).slice(0,5);
+  if(!dm.length&&!um.length){
+    searchBox.innerHTML='<div class="srch-empty">'+esc(t('search.empty'))+'</div>';
+    searchBox.hidden=false;
+    return;
+  }
+  let h='';
+  if(dm.length){
+    h+='<div class="srch-group">'+esc(t('search.devices'))+'</div>'+dm.map(d=>'<button type="button" class="srch-item" data-kind="dev" data-id="'+esc(d.device_id)+'"><span>'+esc(d.hostname||d.device_id)+'</span><span class="sub">'+esc(d.device_id)+(d.username?' · '+esc(d.username):'')+(d.last_relay?' · '+esc(d.last_relay):'')+'</span></button>').join('');
+  }
+  if(um.length){
+    h+='<div class="srch-group">'+esc(t('search.users'))+'</div>'+um.map(u=>'<button type="button" class="srch-item" data-kind="usr" data-id="'+esc(u.username)+'"><span>'+esc(u.username)+'</span><span class="sub">'+esc(u.is_admin?t('usr.admin'):t('usr.regular'))+'</span></button>').join('');
+  }
+  searchBox.innerHTML=h;
+  searchBox.hidden=false;
+}
+function locateInTable(section,wrapSel,text){
+  if(location.hash==='#/'+section)routeFromHash(); else location.hash='#/'+section;
+  let tries=0;
+  const iv=setInterval(()=>{
+    tries++;
+    const wrap=document.querySelector(wrapSel);
+    const cell=wrap?Array.from(wrap.querySelectorAll('td')).find(td=>td.textContent.includes(text)):null;
+    if(cell){
+      clearInterval(iv);
+      const tr=cell.closest('tr');
+      tr.classList.add('srch-hit');
+      tr.scrollIntoView({block:'center',behavior:'smooth'});
+      setTimeout(()=>tr.classList.remove('srch-hit'),2600);
+    }else if(tries>15)clearInterval(iv);
+  },200);
+}
+searchInput.addEventListener('input',()=>{
+  const q=searchInput.value.trim();
+  if(searchTimer)clearTimeout(searchTimer);
+  if(!q){closeSearch();return;}
+  searchTimer=setTimeout(()=>runSearch(q),220);
+});
+searchInput.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeSearch();searchInput.blur();}
+  if(e.key==='Enter'){const f=searchBox.querySelector('.srch-item'); if(f)f.click();}
+});
+searchBox.addEventListener('click',e=>{
+  const b=e.target.closest?e.target.closest('.srch-item'):null;
+  if(!b)return;
+  const kind=b.getAttribute('data-kind'),id=b.getAttribute('data-id');
+  closeSearch();
+  searchInput.value='';
+  if(kind==='dev')locateInTable('devices','#dev-list',id);
+  else locateInTable('users','#user-list',id);
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest&&!e.target.closest('.search-wrap'))closeSearch();
+});
 
 // ---- mobile drawer ----
 const sbOverlay=$('sb-overlay');
@@ -2696,8 +2854,14 @@ function avatarHtml(v,size){
   const p=AV_PRESETS[v]||AV_PRESETS.cat;
   return '<span class="avatar" style="width:'+size+'px;height:'+size+'px"><svg viewBox="0 0 40 40"><rect width="40" height="40" fill="'+p.bg+'"/><path d="'+p.d+'" fill="none" stroke="'+p.fg+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 }
-function renderWhoAvatar(){ if(ME)$('who-av').innerHTML=avatarHtml(ME.avatar,30); }
-$('who-av').onclick=()=>{
+function renderWhoAvatar(){
+  if(!ME)return;
+  $('who-av').innerHTML=avatarHtml(ME.avatar,30);
+  const ua=$('um-av'); if(ua)ua.innerHTML=avatarHtml(ME.avatar,36);
+  const un=$('um-name'); if(un)un.textContent=ME.username;
+  const us=$('um-sub'); if(us)us.textContent=ME.is_admin?t('usr.admin'):t('usr.regular');
+}
+$('avamenu').onclick=()=>{
   $('av-err').textContent='';
   $('av-grid').innerHTML=Object.keys(AV_PRESETS).map(k=>'<button type="button" class="av-opt'+(ME&&ME.avatar===k?' sel':'')+'" data-av="'+k+'" title="'+k+'">'+avatarHtml(k,44)+'</button>').join('');
   document.querySelectorAll('.av-opt').forEach(b=>b.onclick=()=>saveAvatar(b.dataset.av));
