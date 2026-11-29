@@ -4219,6 +4219,10 @@ const IOS_APP_STORE_URL: &str =
 /// /favicon.ico and referenced from every console page via page().
 const FAVICON_PNG: &[u8] = include_bytes!("../ui/icons/console-favicon.png");
 
+/// Console logo PNG: the 512x512 source of the same dual-screen icon,
+/// served at /logo.png for the sidebar / topbar / auth brand marks.
+const LOGO_PNG: &[u8] = include_bytes!("../ui/icons/console-favicon-512.png");
+
 /// (id, display name, filename suffix) for the other-platform downloads,
 /// in display order. Suffixes are matched against the release's actual
 /// asset names with a `rustdesk-{version}-` prefix (verified against the
@@ -5928,6 +5932,16 @@ async fn favicon() -> Response {
     (StatusCode::OK, headers, FAVICON_PNG).into_response()
 }
 
+/// Console logo: static PNG bytes, no state, no auth (same pattern as
+/// the favicon; the pages reference it as /logo.png).
+async fn logo() -> Response {
+    let mut headers = HeaderMap::new();
+    if let Ok(v) = "image/png".parse::<header::HeaderValue>() {
+        headers.insert(header::CONTENT_TYPE, v);
+    }
+    (StatusCode::OK, headers, LOGO_PNG).into_response()
+}
+
 async fn root() -> Response {
     let mut headers = HeaderMap::new();
     if let Ok(v) = "/console".parse::<header::HeaderValue>() {
@@ -7487,6 +7501,8 @@ fn build_router_part(state: Arc<ApiState>, part: RouterPart) -> Router {
     // blocks like /api/captcha, so both the console and the API
     // listeners answer it (the OIDC login page is on the public plane).
     r = r.route("/favicon.ico", get(favicon));
+    // Console logo (brand marks): same once-only registration pattern.
+    r = r.route("/logo.png", get(logo));
     if part != RouterPart::Console {
         // official client endpoints
         r = r
@@ -10823,6 +10839,58 @@ mod tests {
             assert!(
                 html.contains("<link rel=\"icon\" type=\"image/png\" href=\"/favicon.ico\">"),
                 "console page must link the favicon"
+            );
+        }
+    }
+
+    // ---- console logo (sidebar / topbar / auth brand marks) ----
+
+    #[test]
+    fn logo_handler_returns_console_logo_bytes() {
+        let resp = v39_block(logo());
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            resp.headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok()),
+            Some("image/png")
+        );
+        let bytes = v39_block(hyper::body::to_bytes(resp.into_body()))
+            .unwrap_or_default()
+            .to_vec();
+        assert_eq!(bytes, LOGO_PNG);
+        // the embedded bytes are the 512px console icon file on disk
+        let on_disk = std::fs::read(format!(
+            "{}/ui/icons/console-favicon-512.png",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap_or_default();
+        assert_eq!(bytes, on_disk);
+        assert_eq!(&bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        let w = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
+        let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
+        assert_eq!((w, h), (512, 512));
+    }
+
+    #[test]
+    fn console_pages_use_logo_marks() {
+        let html = api_pages::console_page();
+        assert!(
+            html.contains("<img class=\"sb-logo\" src=\"/logo.png\""),
+            "sidebar brand must use the logo image"
+        );
+        assert!(
+            html.contains("<img class=\"topbar-logo\" src=\"/logo.png\""),
+            "topbar must use the logo image"
+        );
+        assert!(
+            !html.contains("sb-mark"),
+            "the old letter mark must be gone"
+        );
+        for html in [api_pages::login_page(), api_pages::register_page()] {
+            assert!(
+                html.contains("<img class=\"auth-logo\" src=\"/logo.png\""),
+                "auth pages must use the logo image"
             );
         }
     }

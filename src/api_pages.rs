@@ -111,7 +111,10 @@ footer h2{font-size:14px}
 .layout{display:flex;min-height:100vh}
 .sidebar{width:216px;flex-shrink:0;position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--surface);border-inline-end:1px solid var(--border)}
 .sb-brand{display:flex;align-items:center;gap:10px;padding:16px 16px 12px}
-.sb-mark{flex-shrink:0;width:28px;height:28px;border-radius:6px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.sb-logo{flex-shrink:0;width:28px;height:28px;border-radius:6px;display:block}
+.topbar-logo{flex-shrink:0;width:24px;height:24px;border-radius:5px;display:block}
+.auth-brand{display:flex;align-items:center;gap:10px}
+.auth-logo{flex-shrink:0;width:30px;height:30px;border-radius:6px;display:block}
 .sb-brand h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 8px;margin:0}
 .nav-group-label{padding:10px 10px 4px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -534,7 +537,7 @@ fn page(title: &str, body: &str) -> String {
 pub fn login_page() -> String {
     page(
         "登录 - RustDesk 服务控制台",
-        r#"<div class="center"><div class="langrow"><button type="button" class="langbtn ghost" data-lang="zh">中文</button><button type="button" class="langbtn ghost" data-lang="en">English</button></div><div class="card"><h1 data-i18n="app.title">RustDesk 服务控制台</h1>
+        r#"<div class="center"><div class="langrow"><button type="button" class="langbtn ghost" data-lang="zh">中文</button><button type="button" class="langbtn ghost" data-lang="en">English</button></div><div class="card"><h1 class="auth-brand"><img class="auth-logo" src="/logo.png" alt="" aria-hidden="true"><span data-i18n="app.title">RustDesk 服务控制台</span></h1>
 <div class="err" id="err"></div>
 <label data-i18n="auth.username">用户名</label><input id="u" autocomplete="username">
 <label data-i18n="auth.password">密码</label><input id="p" type="password" autocomplete="current-password">
@@ -573,7 +576,7 @@ applyI18n();syncCapMode();
 pub fn register_page() -> String {
     page(
         "注册 - RustDesk 服务控制台",
-        r#"<div class="center"><div class="langrow"><button type="button" class="langbtn ghost" data-lang="zh">中文</button><button type="button" class="langbtn ghost" data-lang="en">English</button></div><div class="card"><h1 data-i18n="auth.signup_title">注册账号</h1>
+        r#"<div class="center"><div class="langrow"><button type="button" class="langbtn ghost" data-lang="zh">中文</button><button type="button" class="langbtn ghost" data-lang="en">English</button></div><div class="card"><h1 class="auth-brand"><img class="auth-logo" src="/logo.png" alt="" aria-hidden="true"><span data-i18n="auth.signup_title">注册账号</span></h1>
 <div class="err" id="err"></div>
 <label data-i18n="auth.username">用户名</label><input id="u" autocomplete="username">
 <label data-i18n="auth.password_min">密码（至少 6 位）</label><input id="p" type="password" autocomplete="new-password">
@@ -2220,7 +2223,7 @@ var qrcode = function() {
 <div class="layout">
 <div class="sb-overlay" id="sb-overlay"></div>
 <aside class="sidebar" id="sidebar">
-<div class="sb-brand"><span class="sb-mark" aria-hidden="true">R</span><h1 data-i18n="app.title">RustDesk 服务控制台</h1></div>
+<div class="sb-brand"><img class="sb-logo" src="/logo.png" alt="" aria-hidden="true"><h1 data-i18n="app.title">RustDesk 服务控制台</h1></div>
 <nav aria-label="主导航" data-i18n-aria="nav.label">
 <button data-s="overview" class="active" title="概览" data-i18n-title="nav.overview"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></span><span class="nav-label" data-i18n="nav.overview">概览</span></button>
 <div class="nav-group-label" data-i18n="nav.g_devices">设备与审计</div>
@@ -2240,7 +2243,7 @@ var qrcode = function() {
 <div class="wrap">
 <div class="topbar">
 <button class="ghost" id="menu-btn" aria-label="菜单"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
-<span class="topbar-title" id="topbar-title">概览</span>
+<img class="topbar-logo" src="/logo.png" alt="" aria-hidden="true"><span class="topbar-title" id="topbar-title">概览</span>
 <button id="who-av" title="头像" data-i18n-title="av.title"></button><span id="who" class="muted"></span><select id="theme-sel" style="width:auto;margin:0" aria-label="主题"><option value="light" data-i18n="theme.light">浅色</option><option value="dark" data-i18n="theme.dark">深色</option><option value="system" data-i18n="theme.system">跟随系统</option></select><button class="langbtn ghost" data-lang="zh">中文</button><button class="langbtn ghost" data-lang="en">English</button><button class="ghost" id="pwdchg" data-i18n="pwd.title">修改密码</button><button class="ghost" id="logout" data-i18n="app.logout">退出</button>
 </div>
 <div id="toast" role="status"></div>
