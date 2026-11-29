@@ -97,6 +97,7 @@ td.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    layout is fixed, so the column width does not move; the text only
    wraps within its own column and the row grows taller. */
 td.trunc.expanded{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+td.trunc.expanded .os-chip{white-space:normal;overflow-wrap:anywhere}
 td.trunc[tabindex]{cursor:pointer}
 td.trunc:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .table-wrapper table.kv td{overflow-wrap:anywhere}
@@ -108,6 +109,7 @@ td.trunc:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .table-wrapper tr{margin-block-end:1.5rem;border:1px solid var(--border)}
 .table-wrapper tbody th{position:sticky;inset-block-start:0;z-index:2;background:var(--thead)}
 .table-wrapper td.trunc,.table-wrapper td.nowrap{white-space:normal;overflow:visible;text-overflow:clip}
+.table-wrapper td.trunc .os-chip{white-space:normal;overflow-wrap:anywhere}
 .table-wrapper td:nth-child(1)::before{content:var(--label-1) ": ";font-weight:500;color:var(--muted)}
 .table-wrapper td:nth-child(2)::before{content:var(--label-2) ": ";font-weight:500;color:var(--muted)}
 .table-wrapper td:nth-child(3)::before{content:var(--label-3) ": ";font-weight:500;color:var(--muted)}
@@ -242,7 +244,7 @@ input[type="checkbox"]:disabled{opacity:.5;cursor:default}
 .pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12.5px;line-height:1.5;white-space:nowrap}
 .pill.on{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
 .pill.off{background:var(--surface-2);color:var(--text-2)}
-.os-chip{display:inline-block;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:1px 8px;font-size:12.5px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.os-chip{display:inline-block;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:1px 8px;font-size:12.5px;white-space:nowrap;vertical-align:middle}
 dialog::backdrop{background:rgba(10,14,20,.45)}
 "#;
 
