@@ -21,7 +21,7 @@ html[data-theme="light"]{--bg:#f6f8fa;--surface:#ffffff;--border:#d0d7de;--text:
 html[data-theme="dark"]{--bg:#0f1419;--surface:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--inset:#0d1117;--accent:#1f6feb;--accent-hover:#2270d4;--link:#58a6ff;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--hover:#21262d;--thead:#1c2128;--badge-bg:#1f6feb33;color-scheme:dark}
 html[data-theme="system"]{--bg:#f6f8fa;--surface:#ffffff;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--inset:#eff1f3;--accent:#0969da;--accent-hover:#0757ba;--link:#0969da;--err:#d1242f;--ok:#1a7f37;--danger:#cf222e;--danger-hover:#a40e26;--hover:#eaeef2;--thead:#f6f8fa;--badge-bg:#0969da22;color-scheme:light}
 @media (prefers-color-scheme: dark){html[data-theme="system"]{--bg:#0f1419;--surface:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--inset:#0d1117;--accent:#1f6feb;--accent-hover:#2270d4;--link:#58a6ff;--err:#f85149;--ok:#3fb950;--danger:#b62324;--danger-hover:#8e1b1c;--hover:#21262d;--thead:#1c2128;--badge-bg:#1f6feb33;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text)}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.55}
 .avatar{border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;vertical-align:middle}
 .avatar svg{width:100%;height:100%;display:block}
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -30,27 +30,38 @@ html[data-theme="system"]{--bg:#f6f8fa;--surface:#ffffff;--border:#d0d7de;--text
 .av-opt{cursor:pointer;border:2px solid transparent;border-radius:50%;padding:0;background:transparent}
 .av-opt:hover{background:transparent}
 .av-opt.sel{border-color:var(--accent)}
-pre.logview{background:var(--inset);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:12px;line-height:1.55;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
+pre.logview{background:var(--inset);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:12.8px;line-height:1.55;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99;background:var(--surface);color:var(--err);border:1px solid var(--err);border-radius:8px;padding:8px 18px;font-size:14px;display:none;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 #menu-btn{display:none}
 .sb-overlay{display:none}
 a{color:var(--link)}.wrap{max-width:1080px;margin:0 auto;padding:24px 16px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px}
-h1{font-size:20px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
-input,select{width:100%;padding:9px 10px;margin:6px 0 12px;background:var(--inset);border:1px solid var(--border);border-radius:6px;color:var(--text)}
+h1{font-size:19px;font-weight:800;margin:0 0 16px}h2{font-size:15.5px;margin:0 0 12px}
+input,select{width:100%;padding:9px 10px;margin:6px 0 12px;background:var(--inset);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px}
+label{font-size:13px}
+label:has(>input[type="checkbox"]){font-size:14.5px}
 button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;font-size:14px;line-height:20px;white-space:nowrap;flex-shrink:0}
 button:hover{background:var(--accent-hover)}button.danger{background:var(--danger)}button.danger:hover{background:var(--danger-hover)}button.ghost{background:var(--hover);border:1px solid var(--border);color:var(--text)}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--hover);text-align:left;vertical-align:top}
-.err{color:var(--err);min-height:20px}.ok{color:var(--ok)}.muted{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{padding:8px;border-bottom:1px solid var(--hover);text-align:left;vertical-align:top}th{font-size:12px}
+.err{color:var(--err);min-height:20px}.ok{color:var(--ok)}.muted{color:var(--muted);font-size:12.5px}
+/* Font-size role alignment with the UI preview type scale: generic
+   auxiliary text is .muted (12.5px); the roles below keep their own
+   preview sizes instead of inheriting the generic one. */
+.row .card>.muted{font-size:13px}
+#who{font-size:14px}
+#log-list td,#tok-list td{font-size:14px}
+#locks-card h2{font-size:14.5px}
+#av-dialog h2{font-size:17px}
+#cfg-body>p.muted:last-child{font-size:13px}
 .center{max-width:380px;margin:12vh auto}
 .row{display:flex;gap:16px;flex-wrap:wrap}.row .card{flex:1;min-width:240px}
-.stat{font-size:28px;font-weight:600}
+.stat{font-size:27px;font-weight:800}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 nav button{background:var(--hover);border:1px solid var(--border)}nav button.active{background:var(--accent);border-color:var(--accent)}
 section{display:none}section.active{display:block}
 .dl{display:flex;gap:8px;align-items:center}.dl input{margin:0;min-width:0;flex:1}
 table.gent{table-layout:fixed}
-td.fname{word-break:break-all;font-size:12px;line-height:1.5}
+td.fname{word-break:break-all;font-size:12.5px;line-height:1.5}
 td.nowrap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* v43: responsive tables (modern-web-guidance responsive-table +
    single-line-overflow guides). Every console table sits in a
@@ -81,6 +92,7 @@ td.trunc:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .table-wrapper table{min-width:0!important}
 .table-wrapper table,.table-wrapper thead,.table-wrapper tbody,.table-wrapper tr,.table-wrapper th,.table-wrapper td{display:block}
 .table-wrapper thead{display:none}
+.table-wrapper td::before{font-size:12px}
 .table-wrapper tr{margin-block-end:1.5rem;border:1px solid var(--border)}
 .table-wrapper tbody th{position:sticky;inset-block-start:0;z-index:2;background:var(--thead)}
 .table-wrapper td.trunc,.table-wrapper td.nowrap{white-space:normal;overflow:visible;text-overflow:clip}
@@ -97,11 +109,11 @@ code{background:var(--inset);padding:2px 6px;border-radius:4px;font-size:13px}
 .cap{display:flex;gap:8px;align-items:center}.cap img{height:54px;border:1px solid var(--border);border-radius:6px;background:#e8ecf1;display:block}.cap input{margin:0}
 .capbtn{background:transparent;border:0;padding:0;cursor:pointer}.capbtn:hover{background:transparent}
 .capq{font-size:18px;font-weight:600;white-space:nowrap}
-.linkbtn{background:none;border:0;color:var(--link);padding:0;font-size:13px;cursor:pointer;text-decoration:underline}.linkbtn:hover{background:none}
+.linkbtn{background:none;border:0;color:var(--link);padding:0;font-size:13.5px;cursor:pointer;text-decoration:underline}.linkbtn:hover{background:none}
 .changelog{white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;background:var(--inset);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:13px;line-height:1.6}
 .langrow{display:flex;gap:6px;justify-content:flex-end;margin-bottom:12px}
 button.langbtn.active{background:var(--accent);border-color:var(--accent)}
-.badge{display:inline-block;background:var(--badge-bg);border:1px solid var(--accent);color:var(--link);border-radius:4px;padding:1px 6px;font-size:12px;margin-left:6px;white-space:nowrap}
+.badge{display:inline-block;background:var(--badge-bg);border:1px solid var(--accent);color:var(--link);border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:6px;white-space:nowrap}
 footer{border-top:1px solid var(--border);margin-top:8px;padding:16px 0 8px}
 footer h2{font-size:14px}
 /* v46: sidebar layout (modern-web-guidance navigation-drawer guide,
@@ -117,8 +129,8 @@ footer h2{font-size:14px}
 .auth-logo{flex-shrink:0;width:30px;height:30px;border-radius:6px;display:block}
 .sb-brand h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 8px;margin:0}
-.nav-group-label{padding:10px 10px 4px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sidebar nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:9px 10px;color:var(--text)}
+.nav-group-label{padding:10px 10px 4px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:9px 10px;color:var(--text);font-size:14.5px;font-weight:600}
 .sidebar nav button:hover{background:var(--hover)}
 .sidebar nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .sidebar nav button.active:hover{background:var(--accent-hover)}
@@ -133,7 +145,7 @@ footer h2{font-size:14px}
 .sidebar.collapsed nav button{justify-content:center;padding:9px 0}
 .main{flex:1;min-width:0}
 .topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.topbar-title{font-size:16px;font-weight:600;margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-title{font-size:19px;font-weight:800;margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Under 1024px the sidebar is an icon rail by CSS (same look as
    .collapsed, so the two rule sets must stay in sync) and the
    collapse toggle is hidden; the rail keeps every nav entry one
@@ -157,6 +169,9 @@ footer h2{font-size:14px}
 .sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:39}
 .sb-overlay.show{display:block}
 #menu-btn{display:inline-flex}
+}
+@media (max-width:640px){
+.stat{font-size:23px}
 }
 "#;
 
