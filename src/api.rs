@@ -639,6 +639,11 @@ async fn init_db(path: &str) -> Result<SqlitePool, String> {
         "create index if not exists idx_audit_file_received on audit_file(received_at)",
         "create table if not exists audit_alarm(id integer primary key autoincrement, nonce text not null unique, device_id text not null, device_uuid text not null default '', conn_id integer not null default 0, typ integer not null default 0, info text not null default '', conn_audit_ref text not null default '', raw text not null default '', received_at integer not null)",
         "create index if not exists idx_audit_alarm_received on audit_alarm(received_at)",
+        // Console-requested session disconnects waiting to ride the
+        // device's next heartbeat response (the client closes the
+        // listed conn_ids itself). Rows are cleared once the device
+        // stops reporting the conn as alive.
+        "create table if not exists pending_disconnect(device_id text not null, conn_id integer not null, requested_by text not null default '', requested_at integer not null default 0, primary key(device_id, conn_id))",
     ];
     for s in stmts {
         sqlx::query(s)
@@ -1449,6 +1454,7 @@ async fn heartbeat(
     let v = parse_body(&body);
     let device_id = sfield(&v, "id");
     let uuid = sfield(&v, "uuid");
+    let mut disconnect: Vec<i64> = Vec::new();
     if !device_id.is_empty() {
         let username = bind_username(&st, &headers, &device_id, &uuid).await;
         let ver = v
@@ -1462,6 +1468,37 @@ async fn heartbeat(
         let at = now();
         store_heartbeat_conns(&st.pool, &device_id, &uuid, &conns, at).await;
         reap_audit_sessions(&st.pool, &device_id, &conns, at).await;
+        // Console-requested disconnects: the client honors a
+        // "disconnect": [conn_id..] field in this response by
+        // closing those sessions itself (hbbs_http sync response
+        // handling -> server connection loop), for direct and
+        // relayed sessions alike. Deliver the ids the device still
+        // reports alive and keep them pending until a heartbeat no
+        // longer reports the conn (a lost response then self-heals
+        // on the next beat); ids the device no longer reports are
+        // resolved and dropped.
+        if let Ok(rows) = sqlx::query(
+            "select conn_id from pending_disconnect where device_id=?",
+        )
+        .bind(&device_id)
+        .fetch_all(&st.pool)
+        .await
+        {
+            for r in &rows {
+                let c = r.try_get::<i64, _>("conn_id").unwrap_or(0);
+                if conns.contains(&c) {
+                    disconnect.push(c);
+                } else {
+                    let _ = sqlx::query(
+                        "delete from pending_disconnect where device_id=? and conn_id=?",
+                    )
+                    .bind(&device_id)
+                    .bind(c)
+                    .execute(&st.pool)
+                    .await;
+                }
+            }
+        }
     }
     // Strategy push: keep the pushed client options in sync with the
     // console settings (hide-server-settings, allow-remote-config).
@@ -1478,6 +1515,9 @@ async fn heartbeat(
             "allow-remote-config-modification": if allow_rc == "1" { "Y" } else { "N" },
         }
     });
+    if !disconnect.is_empty() {
+        rsp["disconnect"] = json!(disconnect);
+    }
     jresp(StatusCode::OK, rsp)
 }
 
@@ -3779,6 +3819,67 @@ async fn audit_alarms(
         StatusCode::OK,
         json!({"ok": true, "records": page_items, "total": total, "page": page, "per_page": per_page}),
     )
+}
+
+/// POST /api/audit/disconnect {device_id, conn_id} — queue a
+/// force-disconnect for an in-progress session. The controlled
+/// device closes the session itself when its next heartbeat
+/// response carries the conn_id in "disconnect" (see heartbeat());
+/// with a live session the device heartbeats every few seconds, so
+/// the close lands within seconds. The caller must be able to see
+/// the session (admin, its controller or its controlled owner).
+/// The action is op-logged.
+async fn audit_disconnect(
+    Extension(st): Extension<Arc<ApiState>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: String,
+) -> Response {
+    let u = match resolve_user(&st, &headers).await {
+        Some(u) => u,
+        None => return unauthorized(),
+    };
+    let v = parse_body(&body);
+    let device_id = jstr(&v, "device_id");
+    let conn_id = v.get("conn_id").and_then(|x| x.as_i64()).unwrap_or(0);
+    if device_id.is_empty() || conn_id == 0 {
+        return err_resp(StatusCode::BAD_REQUEST, "missing device_id or conn_id");
+    }
+    let rows = match audit_session_rows(&st.pool, None).await {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    };
+    let row = rows
+        .iter()
+        .find(|r| r.device_id == device_id && r.conn_id == conn_id);
+    let row = match row {
+        Some(r) if r.ended_at.is_none() => r,
+        _ => return err_resp(StatusCode::BAD_REQUEST, "会话已结束或不存在"),
+    };
+    if !audit_session_visible(row, &u, "") {
+        return err_resp(StatusCode::FORBIDDEN, "无权断开该会话");
+    }
+    let res = sqlx::query(
+        "insert or replace into pending_disconnect(device_id, conn_id, requested_by, requested_at) values(?, ?, ?, ?)",
+    )
+    .bind(&device_id)
+    .bind(conn_id)
+    .bind(&u.username)
+    .bind(now())
+    .execute(&st.pool)
+    .await;
+    if let Err(e) = res {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string());
+    }
+    log_op(
+        &st,
+        &u.username,
+        &addr.ip().to_string(),
+        "audit_disconnect",
+        &format!("device_id={device_id} conn_id={conn_id}"),
+    )
+    .await;
+    jresp(StatusCode::OK, json!({"ok": true}))
 }
 
 // ------------------------------ audit export ------------------------------
@@ -8266,6 +8367,7 @@ fn build_router_part(state: Arc<ApiState>, part: RouterPart) -> Router {
             .route("/api/audit/files", get(audit_files))
             .route("/api/audit/alarms", get(audit_alarms))
             .route("/api/audit/export", get(audit_export))
+            .route("/api/audit/disconnect", post(audit_disconnect))
             .route("/api/tokens", get(tokens_list).post(tokens_create))
             .route("/api/tokens/:id", delete(tokens_delete).patch(tokens_rename))
             .route("/api/admin/settings", get(settings_get).post(settings_post))
@@ -10610,6 +10712,84 @@ mod tests {
         });
     }
 
+    async fn audit_disconnect_call(
+        st: &Arc<ApiState>,
+        headers: HeaderMap,
+        body: &str,
+    ) -> (StatusCode, Value) {
+        let addr = SocketAddr::from(([127, 0, 0, 1], 9001));
+        let resp = audit_disconnect(
+            Extension(st.clone()),
+            ConnectInfo(addr),
+            headers,
+            body.to_string(),
+        )
+        .await;
+        let (status, bytes, _) = audit_resp(resp).await;
+        let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, v)
+    }
+
+    async fn heartbeat_call(st: &Arc<ApiState>, body: &str) -> Value {
+        let resp = heartbeat(Extension(st.clone()), HeaderMap::new(), body.to_string()).await;
+        let (_, bytes, _) = audit_resp(resp).await;
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    }
+
+    #[test]
+    fn audit_disconnect_queue_and_heartbeat_delivery() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-disc").await;
+            create_user(&st.pool, "admin", "admin123").await.expect("admin");
+            create_user(&st.pool, "alice", "alice123").await.expect("alice");
+            create_user(&st.pool, "carol", "carol123").await.expect("carol");
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            v40_seed_device(&st, "222", "dXV1aWQy", Some("bob")).await;
+            // Open session 7 on alice's device (new + auth, no close).
+            v40_post(&st, &v40_new_body("111", "dXV1aWQx", 7, "d-1", "203.0.113.9")).await;
+            v40_post(&st, &v40_auth_body("111", "dXV1aWQx", 7, "d-2", "222", "bob-pc")).await;
+            // Closed session 8.
+            v40_post(&st, &v40_new_body("111", "dXV1aWQx", 8, "d-3", "203.0.113.9")).await;
+            v40_post(&st, &v40_close_body("111", "dXV1aWQx", 8, "d-4")).await;
+            let admin_sid = new_web_session(&st, "admin").await.expect("admin sid");
+            let alice_sid = new_web_session(&st, "alice").await.expect("alice sid");
+            let carol_sid = new_web_session(&st, "carol").await.expect("carol sid");
+            // Unauthenticated: 401.
+            let (s, _) = audit_disconnect_call(&st, HeaderMap::new(), "{\"device_id\":\"111\",\"conn_id\":7}").await;
+            assert_eq!(s, StatusCode::UNAUTHORIZED);
+            // Carol cannot see the session: 403.
+            let (s, _) = audit_disconnect_call(&st, v39_sid_headers(&carol_sid), "{\"device_id\":\"111\",\"conn_id\":7}").await;
+            assert_eq!(s, StatusCode::FORBIDDEN);
+            // Closed session: 400.
+            let (s, _) = audit_disconnect_call(&st, v39_sid_headers(&admin_sid), "{\"device_id\":\"111\",\"conn_id\":8}").await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+            // Unknown session: 400.
+            let (s, _) = audit_disconnect_call(&st, v39_sid_headers(&admin_sid), "{\"device_id\":\"111\",\"conn_id\":99}").await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+            // Alice (controlled owner) queues the disconnect.
+            let (s, v) = audit_disconnect_call(&st, v39_sid_headers(&alice_sid), "{\"device_id\":\"111\",\"conn_id\":7}").await;
+            assert_eq!(s, StatusCode::OK);
+            assert_eq!(v["ok"], true);
+            let n = v39_count(&st.pool, "select count(*) as c from pending_disconnect where device_id=?", "111").await;
+            assert_eq!(n, 1);
+            // The action is op-logged.
+            let n = v39_count(&st.pool, "select count(*) as c from op_log where action=?", "audit_disconnect").await;
+            assert_eq!(n, 1);
+            // Heartbeat reporting conn 7 alive: response carries
+            // disconnect [7]; the row stays pending (retry semantics).
+            let rsp = heartbeat_call(&st, "{\"id\":\"111\",\"uuid\":\"dXV1aWQx\",\"conns\":[7]}").await;
+            assert_eq!(rsp["disconnect"], json!([7]));
+            let n = v39_count(&st.pool, "select count(*) as c from pending_disconnect where device_id=?", "111").await;
+            assert_eq!(n, 1);
+            // Next heartbeat no longer reports conn 7 (the client
+            // closed it): no disconnect field, pending row resolved.
+            let rsp = heartbeat_call(&st, "{\"id\":\"111\",\"uuid\":\"dXV1aWQx\",\"conns\":[]}").await;
+            assert!(rsp.get("disconnect").is_none());
+            let n = v39_count(&st.pool, "select count(*) as c from pending_disconnect where device_id=?", "111").await;
+            assert_eq!(n, 0);
+            let _ = std::fs::remove_file(&path);
+        });
+    }
 
     #[test]
     fn audit_session_assembly_open_and_closed() {

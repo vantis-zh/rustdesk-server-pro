@@ -420,6 +420,7 @@ const I18N={zh:{
 'relay.rotation_restart_hint':'已写入 server.env，重启服务端后生效',
 'aud.title':'审计日志','aud.desc':'被控端上报的审计记录：连接会话、文件传输与告警。用户名来自设备绑定，未绑定设备只显示 ID。',
 'aud.tab_conn':'连接','aud.tab_file':'文件传输','aud.tab_alarm':'告警','aud.export':'导出 CSV','aud.col_time':'时间',
+'aud.disconnect':'断开','aud.disconnect_confirm':'确认断开这条会话？','aud.disconnect_sent':'已下发，被控端将在数秒内断开会话',
 'audf.send':'传出','audf.recv':'传入','audf.col_dir':'方向','audf.col_path':'路径','audf.col_files':'文件',
 'auda.col_type':'类型','auda.col_source':'来源','auda.col_detail':'详情','auda.other':'其他告警',
 'auda.t0':'IP 白名单拦截','auda.t1':'登录尝试超限（30 次）','auda.t2':'一分钟内多次登录尝试','auda.t6':'IPv6 前缀登录尝试超限','auda.t7':'终端 OS 登录退避','auda.t8':'终端 OS 登录并发限制','auda.t9':'会话范围违规','auda.t10':'ID 白名单拦截',
@@ -598,6 +599,7 @@ const I18N={zh:{
 'relay.rotation_restart_hint':'Saved to server.env; restart the server to apply',
 'aud.title':'Audit Log','aud.desc':'Audit records reported by controlled devices: connection sessions, file transfers and alarms. Usernames come from device binding; unbound devices show only their ID.',
 'aud.tab_conn':'Connections','aud.tab_file':'File Transfers','aud.tab_alarm':'Alarms','aud.export':'Export CSV','aud.col_time':'Time',
+'aud.disconnect':'Disconnect','aud.disconnect_confirm':'Disconnect this session?','aud.disconnect_sent':'Sent — the device will close the session within seconds',
 'audf.send':'Sent','audf.recv':'Received','audf.col_dir':'Direction','audf.col_path':'Path','audf.col_files':'Files',
 'auda.col_type':'Type','auda.col_source':'Source','auda.col_detail':'Details','auda.other':'Other alarm',
 'auda.t0':'IP whitelist block','auda.t1':'Too many login attempts (30)','auda.t2':'Multiple login attempts within a minute','auda.t6':'Too many login attempts from an IPv6 prefix','auda.t7':'Terminal OS login backoff','auda.t8':'Terminal OS login concurrency limit','auda.t9':'Session scope violation','auda.t10':'ID whitelist block',
@@ -3082,6 +3084,11 @@ async function exportAudit(){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 $('aud-export').onclick=exportAudit;
+async function disconnectSession(deviceId,connId){
+  if(!confirm(t('aud.disconnect_confirm')))return;
+  const j=await api('/api/audit/disconnect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,conn_id:connId})});
+  if(j.ok){ showToast(t('aud.disconnect_sent')); loadAudit(AUDIT_PAGE); } else alert(j.error||t('app.op_failed'));
+}
 async function loadAudit(page){
   AUDIT_PAGE=Math.max(1,page||1);
   let url='/api/audit/sessions?'+auditFilterQS(AUDIT_PAGE);
@@ -3094,7 +3101,7 @@ async function loadAudit(page){
       const dur=open?fmtDur(Date.now()/1000-s.started_at):fmtDur(s.duration_sec);
       const relay=s.relayed===true?t('aud.relayed'):s.relayed===false?t('aud.direct'):t('aud.unknown');
       const closedMark=s.closed_by==='stale'?' <span class="muted">'+t('aud.closed_stale')+'</span>':s.closed_by==='offline'?' <span class="muted">'+t('aud.closed_offline')+'</span>':'';
-      return `<tr><td class="trunc" title="${esc(new Date(s.started_at*1000).toLocaleString())}">${new Date(s.started_at*1000).toLocaleString()}</td><td>${whoCell(s.controller_id,s.controller_name,s.controller_username)}</td><td>${whoCell(s.device_id,s.controlled_hostname,s.controlled_username)}</td><td class="trunc" title="${esc(s.controller_ip||'-')}">${esc(s.controller_ip||'-')}</td><td>${relay}</td><td class="nowrap">${dur}</td><td>${open?'<span class="pill on">'+t('aud.open')+'</span>':'<span class="pill off">'+t('aud.closed')+'</span>'+closedMark}</td></tr>`;
+      return `<tr><td class="trunc" title="${esc(new Date(s.started_at*1000).toLocaleString())}">${new Date(s.started_at*1000).toLocaleString()}</td><td>${whoCell(s.controller_id,s.controller_name,s.controller_username)}</td><td>${whoCell(s.device_id,s.controlled_hostname,s.controlled_username)}</td><td class="trunc" title="${esc(s.controller_ip||'-')}">${esc(s.controller_ip||'-')}</td><td>${relay}</td><td class="nowrap">${dur}</td><td>${open?'<span class="pill on">'+t('aud.open')+'</span> <button class="ghost" onclick="disconnectSession(\'${esc(s.device_id)}\',${s.conn_id})">${t('aud.disconnect')}</button>':'<span class="pill off">'+t('aud.closed')+'</span>'+closedMark}</td></tr>`;
     }).join('')+TABLE_CLOSE;}
   const pages=Math.max(1,Math.ceil(j.total/j.per_page));
   $('aud-pager').innerHTML='<button class="ghost" id="aud-prev"'+(AUDIT_PAGE<=1?' disabled':'')+'>'+t('aud.prev')+'</button> <span class="muted">'+t('aud.page').replace('{p}',AUDIT_PAGE).replace('{n}',pages).replace('{t}',j.total)+'</span> <button class="ghost" id="aud-next"'+(AUDIT_PAGE>=pages?' disabled':'')+'>'+t('aud.next')+'</button>';
