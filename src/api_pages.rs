@@ -245,6 +245,7 @@ input[type="checkbox"]:disabled{opacity:.5;cursor:default}
 .pill.on{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
 .pill.off{background:var(--surface-2);color:var(--text-2)}
 .os-chip{display:inline-block;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:1px 8px;font-size:12.5px;white-space:nowrap;vertical-align:middle}
+.aud-tab.active{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 dialog::backdrop{background:rgba(10,14,20,.45)}
 "#;
 
@@ -417,7 +418,11 @@ const I18N={zh:{
 'relay.rotation':'轮询状态','relay.rotation_in':'在轮询中','relay.rotation_out':'未加入轮询',
 'relay.rotation_add':'加入轮询列表','relay.rotation_remove':'从轮询移除',
 'relay.rotation_restart_hint':'已写入 server.env，重启服务端后生效',
-'aud.title':'审计日志','aud.desc':'被控端上报的连接记录：谁在什么时间从哪里连到哪台设备、是否走中继、连了多久。用户名来自设备绑定，未绑定设备只显示 ID。',
+'aud.title':'审计日志','aud.desc':'被控端上报的审计记录：连接会话、文件传输与告警。用户名来自设备绑定，未绑定设备只显示 ID。',
+'aud.tab_conn':'连接','aud.tab_file':'文件传输','aud.tab_alarm':'告警','aud.export':'导出 CSV','aud.col_time':'时间',
+'audf.send':'传出','audf.recv':'传入','audf.col_dir':'方向','audf.col_path':'路径','audf.col_files':'文件',
+'auda.col_type':'类型','auda.col_source':'来源','auda.col_detail':'详情','auda.other':'其他告警',
+'auda.t0':'IP 白名单拦截','auda.t1':'登录尝试超限（30 次）','auda.t2':'一分钟内多次登录尝试','auda.t6':'IPv6 前缀登录尝试超限','auda.t7':'终端 OS 登录退避','auda.t8':'终端 OS 登录并发限制','auda.t9':'会话范围违规','auda.t10':'ID 白名单拦截',
 'aud.search_ph':'搜索控制端/被控端 ID、用户名、主机名','aud.search':'搜索','aud.refresh':'刷新',
 'aud.range_today':'今天','aud.range_7d':'7 天','aud.range_30d':'30 天','aud.range_all':'全部',
 'aud.from':'起始日期','aud.to':'结束日期',
@@ -591,7 +596,11 @@ const I18N={zh:{
 'relay.rotation':'Rotation status','relay.rotation_in':'In rotation','relay.rotation_out':'Not in rotation',
 'relay.rotation_add':'Add to rotation','relay.rotation_remove':'Remove from rotation',
 'relay.rotation_restart_hint':'Saved to server.env; restart the server to apply',
-'aud.title':'Audit Log','aud.desc':'Connection records reported by controlled devices: who connected to which device, when, from where, relayed or direct, and for how long. Usernames come from device binding; unbound devices show only their ID.',
+'aud.title':'Audit Log','aud.desc':'Audit records reported by controlled devices: connection sessions, file transfers and alarms. Usernames come from device binding; unbound devices show only their ID.',
+'aud.tab_conn':'Connections','aud.tab_file':'File Transfers','aud.tab_alarm':'Alarms','aud.export':'Export CSV','aud.col_time':'Time',
+'audf.send':'Sent','audf.recv':'Received','audf.col_dir':'Direction','audf.col_path':'Path','audf.col_files':'Files',
+'auda.col_type':'Type','auda.col_source':'Source','auda.col_detail':'Details','auda.other':'Other alarm',
+'auda.t0':'IP whitelist block','auda.t1':'Too many login attempts (30)','auda.t2':'Multiple login attempts within a minute','auda.t6':'Too many login attempts from an IPv6 prefix','auda.t7':'Terminal OS login backoff','auda.t8':'Terminal OS login concurrency limit','auda.t9':'Session scope violation','auda.t10':'ID whitelist block',
 'aud.search_ph':'Search controller/controlled ID, username, hostname','aud.search':'Search','aud.refresh':'Refresh',
 'aud.range_today':'Today','aud.range_7d':'7 days','aud.range_30d':'30 days','aud.range_all':'All',
 'aud.from':'From','aud.to':'To',
@@ -2396,13 +2405,18 @@ var qrcode = function() {
 
 <section id="s-audit">
 <div class="card"><h2 data-i18n="aud.title">审计日志</h2>
-<p class="muted" data-i18n="aud.desc">被控端上报的连接记录：谁在什么时间从哪里连到哪台设备、是否走中继、连了多久。用户名来自设备绑定，未绑定设备只显示 ID。</p>
+<p class="muted" data-i18n="aud.desc">被控端上报的审计记录：连接会话、文件传输与告警。用户名来自设备绑定，未绑定设备只显示 ID。</p>
+<p><button class="ghost aud-tab active" data-atab="conn" data-i18n="aud.tab_conn">连接</button> <button class="ghost aud-tab" data-atab="file" data-i18n="aud.tab_file">文件传输</button> <button class="ghost aud-tab" data-atab="alarm" data-i18n="aud.tab_alarm">告警</button> <button class="ghost" id="aud-export" data-i18n="aud.export">导出 CSV</button></p>
 <p><input id="aud-q" placeholder="搜索控制端/被控端 ID、用户名、主机名" data-i18n-ph="aud.search_ph" style="width:320px"> <button id="aud-search" data-i18n="aud.search">搜索</button>
 <select id="aud-days" style="width:120px"><option value="1" data-i18n="aud.range_today">今天</option><option value="7" data-i18n="aud.range_7d">7 天</option><option value="30" selected data-i18n="aud.range_30d">30 天</option><option value="0" data-i18n="aud.range_all">全部</option></select>
 <button class="ghost" id="aud-refresh" data-i18n="aud.refresh">刷新</button></p>
 <p><label for="aud-from" data-i18n="aud.from">起始日期</label> <input id="aud-from" type="date" style="width:150px"> <label for="aud-to" data-i18n="aud.to">结束日期</label> <input id="aud-to" type="date" style="width:150px"></p>
 <div id="aud-list" data-i18n="app.loading">加载中…</div>
-<p id="aud-pager" style="margin-top:12px"></p></div>
+<p id="aud-pager" style="margin-top:12px"></p>
+<div id="aud-list-file" style="display:none"></div>
+<p id="aud-pager-file" style="margin-top:12px;display:none"></p>
+<div id="aud-list-alarm" style="display:none"></div>
+<p id="aud-pager-alarm" style="margin-top:12px;display:none"></p></div>
 </section>
 
 <section id="s-users">
@@ -2592,7 +2606,7 @@ window.__onLangChange=()=>{
   if(s==='overview')loadOverview(); if(s==='devices')loadDevices();
   if(s==='relays')loadDevices();
   if(s==='logs'){loadOpLog(LOG_PAGE);loadLocks();}
-  if(s==='audit')loadAudit(AUDIT_PAGE);
+  if(s==='audit')loadAuditCurrent();
   if(s==='users')loadUsers(); if(s==='tokens')loadTokens();
   if(s==='genclient'){loadGen();loadCfg();loadDl();} if(s==='settings')loadSettings();
   if(RELAY_DETAIL_ID)showRelay(RELAY_DETAIL_ID);
@@ -2631,7 +2645,7 @@ function showSection(s,relay){
     else{ closeRelayDetail(); loadDevices(); }
   }
   if(s==='logs'){ loadOpLog(LOG_PAGE); loadLocks(); }
-  if(s==='audit')loadAudit(AUDIT_PAGE);
+  if(s==='audit')loadAuditCurrent();
   if(s==='users')loadUsers(); if(s==='tokens')loadTokens();
   if(s==='genclient'){loadGen();loadCfg();loadDl();} if(s==='settings')loadSettings();
 }
@@ -2989,15 +3003,88 @@ function whoCell(id,name,username){
   const sub=[id,username].filter(Boolean).map(esc).join(' · ');
   return main+(sub&&sub!==main?'<br><span class="muted">'+sub+'</span>':'');
 }
-async function loadAudit(page){
-  AUDIT_PAGE=Math.max(1,page||1);
+function auditFilterQS(page){
   const q=$('aud-q').value.trim(), days=$('aud-days').value;
   const from=$('aud-from').value, to=$('aud-to').value;
-  let url='/api/audit/sessions?q='+encodeURIComponent(q)+'&days='+encodeURIComponent(days)+'&page='+AUDIT_PAGE+'&per_page=20';
+  let qs='q='+encodeURIComponent(q)+'&days='+encodeURIComponent(days)+'&page='+page+'&per_page=20';
   // Plain calendar dates, sent as-is: the server attaches its local
   // zone (see audit_date_span). Either end may be empty (open).
+  if(from)qs+='&from='+encodeURIComponent(from);
+  if(to)qs+='&to='+encodeURIComponent(to);
+  return qs;
+}
+let AUDIT_TAB='conn', AUDITF_PAGE=1, AUDITA_PAGE=1;
+function loadAuditCurrent(page){
+  if(AUDIT_TAB==='file')loadAuditFiles(page==null?AUDITF_PAGE:page);
+  else if(AUDIT_TAB==='alarm')loadAuditAlarms(page==null?AUDITA_PAGE:page);
+  else loadAudit(page==null?AUDIT_PAGE:page);
+}
+function setAuditTab(tab){
+  AUDIT_TAB=tab;
+  document.querySelectorAll('.aud-tab').forEach(b=>b.classList.toggle('active',b.dataset.atab===tab));
+  $('aud-list').style.display=tab==='conn'?'':'none';
+  $('aud-pager').style.display=tab==='conn'?'':'none';
+  $('aud-list-file').style.display=tab==='file'?'':'none';
+  $('aud-pager-file').style.display=tab==='file'?'':'none';
+  $('aud-list-alarm').style.display=tab==='alarm'?'':'none';
+  $('aud-pager-alarm').style.display=tab==='alarm'?'':'none';
+  loadAuditCurrent(1);
+}
+document.querySelectorAll('.aud-tab').forEach(b=>b.onclick=()=>setAuditTab(b.dataset.atab));
+function auditPager(el,page,total,perPage,fn){
+  const pages=Math.max(1,Math.ceil(total/perPage));
+  el.innerHTML='<button class="ghost" data-pg="prev"'+(page<=1?' disabled':'')+'>'+t('aud.prev')+'</button> <span class="muted">'+t('aud.page').replace('{p}',page).replace('{n}',pages).replace('{t}',total)+'</span> <button class="ghost" data-pg="next"'+(page>=pages?' disabled':'')+'>'+t('aud.next')+'</button>';
+  el.querySelector('[data-pg="prev"]').onclick=()=>fn(page-1);
+  el.querySelector('[data-pg="next"]').onclick=()=>fn(page+1);
+}
+async function loadAuditFiles(page){
+  AUDITF_PAGE=Math.max(1,page||1);
+  let j; try{ j=await api('/api/audit/files?'+auditFilterQS(AUDITF_PAGE)); }catch(e){ if(e.message!=='unauth')loadFail($('aud-list-file'),'loadAuditFiles'); return; }
+  if(!j.ok){ loadFail($('aud-list-file'),'loadAuditFiles',j.error); return; }
+  if(!j.records.length){$('aud-list-file').innerHTML='<p class="muted">'+t('aud.empty')+'</p>';}
+  else{$('aud-list-file').innerHTML=tableOpen(t('aud.tab_file'),[t('aud.col_time'),t('aud.col_controlled'),t('aud.col_controller'),t('audf.col_dir'),t('audf.col_path'),t('audf.col_files')],780,'','<colgroup><col style="width:16%"><col style="width:17%"><col style="width:17%"><col style="width:8%"><col style="width:20%"><col style="width:22%"></colgroup>')+
+    j.records.map(r=>{
+      const fnames=(r.files||[]).map(f=>esc(f[0]||'')+(f[1]?' ('+f[1]+')':'')).join(', ');
+      return `<tr><td class="trunc" title="${esc(new Date(r.received_at*1000).toLocaleString())}">${new Date(r.received_at*1000).toLocaleString()}</td><td>${whoCell(r.device_id,r.hostname,r.username)}</td><td>${whoCell(r.peer_id,r.peer_name,r.peer_username)}</td><td>${r.typ===0?t('audf.send'):r.typ===1?t('audf.recv'):r.typ}</td><td class="trunc" title="${esc(r.path||'-')}">${esc(r.path||'-')}</td><td class="trunc" title="${esc(fnames)}"><span class="muted">${r.num}</span>${fnames?' · '+fnames:''}</td></tr>`;
+    }).join('')+TABLE_CLOSE;}
+  auditPager($('aud-pager-file'),AUDITF_PAGE,j.total,j.per_page,loadAuditFiles);
+}
+function alarmTypeName(typ){const k='auda.t'+typ;const s=t(k);return s===k?t('auda.other')+' ('+typ+')':s;}
+async function loadAuditAlarms(page){
+  AUDITA_PAGE=Math.max(1,page||1);
+  let j; try{ j=await api('/api/audit/alarms?'+auditFilterQS(AUDITA_PAGE)); }catch(e){ if(e.message!=='unauth')loadFail($('aud-list-alarm'),'loadAuditAlarms'); return; }
+  if(!j.ok){ loadFail($('aud-list-alarm'),'loadAuditAlarms',j.error); return; }
+  if(!j.records.length){$('aud-list-alarm').innerHTML='<p class="muted">'+t('aud.empty')+'</p>';}
+  else{$('aud-list-alarm').innerHTML=tableOpen(t('aud.tab_alarm'),[t('aud.col_time'),t('aud.col_controlled'),t('auda.col_type'),t('auda.col_source'),t('auda.col_detail')],780,'','<colgroup><col style="width:16%"><col style="width:18%"><col style="width:18%"><col style="width:20%"><col style="width:28%"></colgroup>')+
+    j.records.map(r=>{
+      const info=r.info||{};
+      const detail=info.message||info.conn_type||'';
+      const raw=JSON.stringify(info);
+      return `<tr><td class="trunc" title="${esc(new Date(r.received_at*1000).toLocaleString())}">${new Date(r.received_at*1000).toLocaleString()}</td><td>${whoCell(r.device_id,r.hostname,r.username)}</td><td>${esc(alarmTypeName(r.typ))}</td><td>${whoCell(r.peer_id,r.peer_name,r.peer_username)}${r.ip?'<br><span class="muted">'+esc(r.ip)+'</span>':''}</td><td class="trunc" title="${esc(raw)}">${detail?esc(detail):'<span class="muted">'+esc(raw)+'</span>'}</td></tr>`;
+    }).join('')+TABLE_CLOSE;}
+  auditPager($('aud-pager-alarm'),AUDITA_PAGE,j.total,j.per_page,loadAuditAlarms);
+}
+async function exportAudit(){
+  const q=$('aud-q').value.trim(), days=$('aud-days').value;
+  const from=$('aud-from').value, to=$('aud-to').value;
+  let url='/api/audit/export?type='+AUDIT_TAB+'&q='+encodeURIComponent(q)+'&days='+encodeURIComponent(days);
   if(from)url+='&from='+encodeURIComponent(from);
   if(to)url+='&to='+encodeURIComponent(to);
+  let r; try{ r=await fetch(url); }catch(e){ alert(t('app.network_err')); return; }
+  if(!r.ok){ let msg=t('app.op_failed'); try{ const j=await r.json(); if(j.error)msg=j.error; }catch(e){} alert(msg); return; }
+  const blob=await r.blob();
+  const cd=r.headers.get('Content-Disposition')||'';
+  const m=cd.match(/filename="([^"]+)"/);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=m?m[1]:'audit-'+AUDIT_TAB+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+$('aud-export').onclick=exportAudit;
+async function loadAudit(page){
+  AUDIT_PAGE=Math.max(1,page||1);
+  let url='/api/audit/sessions?'+auditFilterQS(AUDIT_PAGE);
   let j; try{ j=await api(url); }catch(e){ if(e.message!=='unauth')loadFail($('aud-list'),'loadAudit'); return; }
   if(!j.ok){ loadFail($('aud-list'),'loadAudit',j.error); return; }
   if(!j.sessions.length){$('aud-list').innerHTML='<p class="muted">'+t('aud.empty')+'</p>';}
@@ -3014,8 +3101,8 @@ async function loadAudit(page){
   $('aud-prev').onclick=()=>loadAudit(AUDIT_PAGE-1);
   $('aud-next').onclick=()=>loadAudit(AUDIT_PAGE+1);
 }
-$('aud-search').onclick=()=>loadAudit(1);
-$('aud-days').onchange=()=>loadAudit(1);
+$('aud-search').onclick=()=>loadAuditCurrent(1);
+$('aud-days').onchange=()=>loadAuditCurrent(1);
 // A set date overrides the relative days window, so the days
 // selector is disabled while either date is set; clearing both
 // dates restores it (and the next search uses days again).
@@ -3027,8 +3114,8 @@ $('aud-from').addEventListener('change',syncAuditRange);
 $('aud-to').addEventListener('input',syncAuditRange);
 $('aud-to').addEventListener('change',syncAuditRange);
 syncAuditRange();
-$('aud-refresh').onclick=()=>loadAudit(AUDIT_PAGE);
-$('aud-q').addEventListener('keydown',e=>{if(e.key==='Enter')loadAudit(1);});
+$('aud-refresh').onclick=()=>loadAuditCurrent();
+$('aud-q').addEventListener('keydown',e=>{if(e.key==='Enter')loadAuditCurrent(1);});
 let RELAYS=[];
 function renderRelays(relays){
   if(!ME||!ME.is_admin)return;

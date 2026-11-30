@@ -630,6 +630,15 @@ async fn init_db(path: &str) -> Result<SqlitePool, String> {
         // by the heartbeat reaper (issue #11). audit_conn keeps the
         // raw truth: no close rows are fabricated there.
         "create table if not exists audit_session_close(device_id text not null, conn_id integer not null, ended_at integer not null, reason text not null default 'stale', primary key(device_id, conn_id))",
+        // File-transfer and alarm audit records posted by the
+        // controlled side (POST /api/audit/file, /api/audit/alarm);
+        // same nonce-dedup contract as audit_conn. `info` is the
+        // client-supplied JSON string kept verbatim; typed columns
+        // carry the fields the console lists and searches.
+        "create table if not exists audit_file(id integer primary key autoincrement, nonce text not null unique, device_id text not null, device_uuid text not null default '', conn_id integer not null default 0, peer_id text not null default '', typ integer not null default 0, path text not null default '', is_file integer not null default 0, info text not null default '', raw text not null default '', received_at integer not null)",
+        "create index if not exists idx_audit_file_received on audit_file(received_at)",
+        "create table if not exists audit_alarm(id integer primary key autoincrement, nonce text not null unique, device_id text not null, device_uuid text not null default '', conn_id integer not null default 0, typ integer not null default 0, info text not null default '', conn_audit_ref text not null default '', raw text not null default '', received_at integer not null)",
+        "create index if not exists idx_audit_alarm_received on audit_alarm(received_at)",
     ];
     for s in stmts {
         sqlx::query(s)
@@ -2722,8 +2731,14 @@ async fn devices_list(Extension(st): Extension<Arc<ApiState>>, headers: HeaderMa
 // Response contract (from post_audit_async): success is HTTP 200 with
 // an EMPTY body; a handler failure is 200 with {"error": ...} (the
 // client retries); any other 4xx is a deterministic rejection (the
-// record is dropped, no retry). Only /conn is implemented in v40;
-// /file and /alarm keep 404ing (future work).
+// record is dropped, no retry). /conn landed in v40; /file and
+// /alarm follow the same contract (see the file/alarm section
+// below): file records carry {peer_id, conn_id, type (0 = device
+// sent to the controller, 1 = device received), path, is_file,
+// info (a JSON string: {ip, name, num, files:[[name, size], ..]})};
+// alarm records carry {typ (AlarmAuditType as i8), info (a JSON
+// string), conn_id, conn_audit_ref (whitelist types only)}. Both
+// carry id, uuid (base64) and a fresh nonce, like /conn.
 
 /// A JSON field that may arrive as a string or a number (device IDs
 /// and peer IDs are numbers in some client paths), normalized to a
@@ -3271,6 +3286,37 @@ async fn audit_conn_post(Extension(st): Extension<Arc<ApiState>>, body: String) 
     }
 }
 
+/// Visibility + search rule for assembled connection sessions,
+/// shared by GET /api/audit/sessions and the CSV export: admins see
+/// everything; other users only sessions they controlled or were
+/// controlled in. `needle` is already lowercased.
+fn audit_session_visible(r: &AuditSessionRow, u: &AuthUser, needle: &str) -> bool {
+    if !u.is_admin {
+        let ctrl = r.controller_username.as_deref() == Some(u.username.as_str());
+        let cont = r.controlled_username.as_deref() == Some(u.username.as_str());
+        if !ctrl && !cont {
+            return false;
+        }
+    }
+    if !needle.is_empty() {
+        let hay = format!(
+            "{} {} {} {} {} {} {}",
+            r.device_id,
+            r.controlled_hostname,
+            r.controller_id,
+            r.controller_name,
+            r.controller_ip,
+            r.controller_username.as_deref().unwrap_or(""),
+            r.controlled_username.as_deref().unwrap_or("")
+        )
+        .to_lowercase();
+        if !hay.contains(needle) {
+            return false;
+        }
+    }
+    true
+}
+
 async fn audit_sessions(
     Extension(st): Extension<Arc<ApiState>>,
     headers: HeaderMap,
@@ -3320,32 +3366,7 @@ async fn audit_sessions(
     };
     let rows: Vec<AuditSessionRow> = rows
         .into_iter()
-        .filter(|r| {
-            if !u.is_admin {
-                let ctrl = r.controller_username.as_deref() == Some(u.username.as_str());
-                let cont = r.controlled_username.as_deref() == Some(u.username.as_str());
-                if !ctrl && !cont {
-                    return false;
-                }
-            }
-            if !needle.is_empty() {
-                let hay = format!(
-                    "{} {} {} {} {} {} {}",
-                    r.device_id,
-                    r.controlled_hostname,
-                    r.controller_id,
-                    r.controller_name,
-                    r.controller_ip,
-                    r.controller_username.as_deref().unwrap_or(""),
-                    r.controlled_username.as_deref().unwrap_or("")
-                )
-                .to_lowercase();
-                if !hay.contains(&needle) {
-                    return false;
-                }
-            }
-            true
-        })
+        .filter(|r| audit_session_visible(r, &u, &needle))
         .collect();
     let total = rows.len();
     let start = (page.saturating_sub(1).saturating_mul(per_page)) as usize;
@@ -3359,6 +3380,678 @@ async fn audit_sessions(
         StatusCode::OK,
         json!({"ok": true, "sessions": sessions, "total": total, "page": page, "per_page": per_page}),
     )
+}
+
+// -------------------- file-transfer & alarm audit --------------------
+//
+// The controlled side posts file-transfer records to
+// POST /api/audit/file and alarm records to POST /api/audit/alarm
+// (client src/server/connection.rs post_file_audit /
+// post_alarm_audit). Same response contract as /api/audit/conn:
+// success is 200 with an empty body; the (id, uuid) pair must match
+// a heartbeat-bound devices row (else 403, a deterministic
+// rejection the client does not retry); the nonce dedups retries.
+
+/// Shared (id, uuid) gate for the file/alarm audit POSTs. Returns
+/// Some(error response) when the post must be rejected.
+async fn audit_device_gate(st: &ApiState, device_id: &str, uuid: &str) -> Option<Response> {
+    let known = sqlx::query("select 1 as c from devices where device_id=? and uuid=? limit 1")
+        .bind(device_id)
+        .bind(uuid)
+        .fetch_optional(&st.pool)
+        .await;
+    match known {
+        Ok(Some(_)) => None,
+        Ok(None) => Some(err_resp(
+            StatusCode::FORBIDDEN,
+            "unknown device or uuid mismatch",
+        )),
+        Err(e) => Some(client_err(&e.to_string())),
+    }
+}
+
+/// The client's `info` field: a JSON object serialized to a string.
+/// Accept a bare object too (store its serialization) so a future
+/// client change cannot silently drop records.
+fn audit_info_string(v: &Value) -> String {
+    match v.get("info") {
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+        None => String::new(),
+    }
+}
+
+async fn audit_file_post(Extension(st): Extension<Arc<ApiState>>, body: String) -> Response {
+    let v = parse_body(&body);
+    if !v.is_object() {
+        return err_resp(StatusCode::BAD_REQUEST, "bad json");
+    }
+    let device_id = jstr(&v, "id");
+    let uuid = sfield(&v, "uuid");
+    let nonce = sfield(&v, "nonce");
+    if device_id.is_empty() || nonce.is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "missing id or nonce");
+    }
+    if let Some(r) = audit_device_gate(&st, &device_id, &uuid).await {
+        return r;
+    }
+    let res = sqlx::query(
+        "insert or ignore into audit_file(nonce, device_id, device_uuid, conn_id, peer_id, typ, path, is_file, info, raw, received_at) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&nonce)
+    .bind(&device_id)
+    .bind(&uuid)
+    .bind(v.get("conn_id").and_then(|x| x.as_i64()).unwrap_or(0))
+    .bind(jstr(&v, "peer_id"))
+    .bind(v.get("type").and_then(|x| x.as_i64()).unwrap_or(0))
+    .bind(jstr(&v, "path"))
+    .bind(i64::from(
+        v.get("is_file").and_then(|x| x.as_bool()).unwrap_or(false),
+    ))
+    .bind(audit_info_string(&v))
+    .bind(body.clone())
+    .bind(now())
+    .execute(&st.pool)
+    .await;
+    match res {
+        Ok(_) => (StatusCode::OK, "").into_response(),
+        Err(e) => client_err(&e.to_string()),
+    }
+}
+
+async fn audit_alarm_post(Extension(st): Extension<Arc<ApiState>>, body: String) -> Response {
+    let v = parse_body(&body);
+    if !v.is_object() {
+        return err_resp(StatusCode::BAD_REQUEST, "bad json");
+    }
+    let device_id = jstr(&v, "id");
+    let uuid = sfield(&v, "uuid");
+    let nonce = sfield(&v, "nonce");
+    if device_id.is_empty() || nonce.is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "missing id or nonce");
+    }
+    if let Some(r) = audit_device_gate(&st, &device_id, &uuid).await {
+        return r;
+    }
+    let res = sqlx::query(
+        "insert or ignore into audit_alarm(nonce, device_id, device_uuid, conn_id, typ, info, conn_audit_ref, raw, received_at) values(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&nonce)
+    .bind(&device_id)
+    .bind(&uuid)
+    .bind(v.get("conn_id").and_then(|x| x.as_i64()).unwrap_or(0))
+    .bind(v.get("typ").and_then(|x| x.as_i64()).unwrap_or(0))
+    .bind(audit_info_string(&v))
+    .bind(jstr(&v, "conn_audit_ref"))
+    .bind(body.clone())
+    .bind(now())
+    .execute(&st.pool)
+    .await;
+    match res {
+        Ok(_) => (StatusCode::OK, "").into_response(),
+        Err(e) => client_err(&e.to_string()),
+    }
+}
+
+/// Resolve the days/from/to query params shared by the audit list
+/// and export endpoints into a (since, until) receipt-time window.
+/// Explicit dates win over the relative `days` window; days == 0
+/// means unbounded. Mirrors the inline logic of audit_sessions.
+fn audit_window(
+    q: &HashMap<String, String>,
+) -> Result<(Option<i64>, Option<i64>), &'static str> {
+    let days: i64 = q.get("days").and_then(|s| s.parse().ok()).unwrap_or(30);
+    let days = if days < 0 { 30 } else { days };
+    let from = q.get("from").map(|s| s.as_str());
+    let to = q.get("to").map(|s| s.as_str());
+    if from.is_some_and(|s| !s.is_empty()) || to.is_some_and(|s| !s.is_empty()) {
+        audit_date_range(from, to)
+    } else if days == 0 {
+        Ok((None, None))
+    } else {
+        Ok((Some(now() - days * 86400), None))
+    }
+}
+
+/// (page, per_page, needle) for the audit list endpoints.
+fn audit_page_params(q: &HashMap<String, String>) -> (i64, i64, String) {
+    let page: i64 = q
+        .get("page")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1)
+        .max(1);
+    let per_page: i64 = q
+        .get("per_page")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(20)
+        .clamp(1, 100);
+    let needle = q
+        .get("q")
+        .map(|s| s.trim().to_lowercase())
+        .unwrap_or_default();
+    (page, per_page, needle)
+}
+
+/// device_id -> (username, hostname) for audit display; the most
+/// recently seen row wins when a device_id has several uuid rows
+/// (same rule as audit_session_rows_range).
+async fn audit_device_map(pool: &SqlitePool) -> HashMap<String, (Option<String>, String)> {
+    let mut map = HashMap::new();
+    if let Ok(rows) = sqlx::query(
+        "select device_id, username, hostname from devices order by last_seen desc",
+    )
+    .fetch_all(pool)
+    .await
+    {
+        for r in &rows {
+            let id = r.try_get::<String, _>("device_id").unwrap_or_default();
+            if id.is_empty() || map.contains_key(&id) {
+                continue;
+            }
+            let username = r.try_get::<Option<String>, _>("username").ok().flatten();
+            let hostname = r.try_get::<String, _>("hostname").unwrap_or_default();
+            map.insert(id, (username, hostname));
+        }
+    }
+    map
+}
+
+/// File-transfer audit records visible to `u`, newest first,
+/// filtered by the (already lowercased) needle. Shared by the list
+/// endpoint and the CSV export.
+async fn audit_file_records(
+    st: &ApiState,
+    u: &AuthUser,
+    needle: &str,
+    since: Option<i64>,
+    until: Option<i64>,
+) -> Result<Vec<Value>, String> {
+    let rows = sqlx::query(
+        "select device_id, conn_id, peer_id, typ, path, is_file, info, received_at \
+         from audit_file where received_at >= ? and received_at <= ? order by received_at desc limit 20000",
+    )
+    .bind(since.unwrap_or(0))
+    .bind(until.unwrap_or(i64::MAX))
+    .fetch_all(&st.pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let devs = audit_device_map(&st.pool).await;
+    let mut out = Vec::new();
+    for r in &rows {
+        let device_id = r.try_get::<String, _>("device_id").unwrap_or_default();
+        let peer_id = r.try_get::<String, _>("peer_id").unwrap_or_default();
+        let (username, hostname) = devs
+            .get(&device_id)
+            .cloned()
+            .unwrap_or((None, String::new()));
+        let peer_username = devs.get(&peer_id).and_then(|(name, _)| name.clone());
+        if !u.is_admin {
+            let own = username.as_deref() == Some(u.username.as_str());
+            let ctrl = peer_username.as_deref() == Some(u.username.as_str());
+            if !own && !ctrl {
+                continue;
+            }
+        }
+        let info_raw = r.try_get::<String, _>("info").unwrap_or_default();
+        let info: Value = serde_json::from_str(&info_raw).unwrap_or(Value::Null);
+        let ip = jstr(&info, "ip");
+        let peer_name = jstr(&info, "name");
+        let path = r.try_get::<String, _>("path").unwrap_or_default();
+        if !needle.is_empty() {
+            let file_names = info
+                .get("files")
+                .and_then(|f| f.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|f| f.get(0))
+                        .map(jstr_val)
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            let hay = format!(
+                "{} {} {} {} {} {} {} {}",
+                device_id,
+                hostname,
+                username.as_deref().unwrap_or(""),
+                peer_id,
+                peer_name,
+                ip,
+                path,
+                file_names
+            )
+            .to_lowercase();
+            if !hay.contains(needle) {
+                continue;
+            }
+        }
+        out.push(json!({
+            "device_id": device_id,
+            "hostname": hostname,
+            "username": username,
+            "conn_id": r.try_get::<i64, _>("conn_id").unwrap_or(0),
+            "peer_id": peer_id,
+            "peer_name": peer_name,
+            "peer_username": peer_username,
+            "ip": ip,
+            "typ": r.try_get::<i64, _>("typ").unwrap_or(0),
+            "path": path,
+            "is_file": r.try_get::<i64, _>("is_file").unwrap_or(0) != 0,
+            "num": info.get("num").and_then(|x| x.as_i64()).unwrap_or(0),
+            "files": info.get("files").cloned().unwrap_or_else(|| json!([])),
+            "received_at": r.try_get::<i64, _>("received_at").unwrap_or(0),
+        }));
+    }
+    Ok(out)
+}
+
+/// Alarm audit records visible to `u`, newest first. The alarm
+/// `info` JSON names the peer in its `id`/`name`/`ip` fields; those
+/// are surfaced as peer_id/peer_name/ip alongside the raw info.
+async fn audit_alarm_records(
+    st: &ApiState,
+    u: &AuthUser,
+    needle: &str,
+    since: Option<i64>,
+    until: Option<i64>,
+) -> Result<Vec<Value>, String> {
+    let rows = sqlx::query(
+        "select device_id, conn_id, typ, info, conn_audit_ref, received_at \
+         from audit_alarm where received_at >= ? and received_at <= ? order by received_at desc limit 20000",
+    )
+    .bind(since.unwrap_or(0))
+    .bind(until.unwrap_or(i64::MAX))
+    .fetch_all(&st.pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let devs = audit_device_map(&st.pool).await;
+    let mut out = Vec::new();
+    for r in &rows {
+        let device_id = r.try_get::<String, _>("device_id").unwrap_or_default();
+        let (username, hostname) = devs
+            .get(&device_id)
+            .cloned()
+            .unwrap_or((None, String::new()));
+        let info_raw = r.try_get::<String, _>("info").unwrap_or_default();
+        let info: Value = serde_json::from_str(&info_raw).unwrap_or(Value::Null);
+        let peer_id = jstr(&info, "id");
+        let peer_username = devs.get(&peer_id).and_then(|(name, _)| name.clone());
+        if !u.is_admin {
+            let own = username.as_deref() == Some(u.username.as_str());
+            let ctrl = peer_username.as_deref() == Some(u.username.as_str());
+            if !own && !ctrl {
+                continue;
+            }
+        }
+        let typ = r.try_get::<i64, _>("typ").unwrap_or(0);
+        if !needle.is_empty() {
+            let hay = format!(
+                "{} {} {} {} {} {} {} {}",
+                device_id,
+                hostname,
+                username.as_deref().unwrap_or(""),
+                peer_id,
+                jstr(&info, "name"),
+                jstr(&info, "ip"),
+                typ,
+                info_raw
+            )
+            .to_lowercase();
+            if !hay.contains(needle) {
+                continue;
+            }
+        }
+        out.push(json!({
+            "device_id": device_id,
+            "hostname": hostname,
+            "username": username,
+            "conn_id": r.try_get::<i64, _>("conn_id").unwrap_or(0),
+            "typ": typ,
+            "peer_id": peer_id,
+            "peer_name": jstr(&info, "name"),
+            "peer_username": peer_username,
+            "ip": jstr(&info, "ip"),
+            "info": info,
+            "conn_audit_ref": r.try_get::<String, _>("conn_audit_ref").unwrap_or_default(),
+            "received_at": r.try_get::<i64, _>("received_at").unwrap_or(0),
+        }));
+    }
+    Ok(out)
+}
+
+async fn audit_files(
+    Extension(st): Extension<Arc<ApiState>>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let u = match resolve_user(&st, &headers).await {
+        Some(u) => u,
+        None => return unauthorized(),
+    };
+    let (since, until) = match audit_window(&q) {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::BAD_REQUEST, e),
+    };
+    let (page, per_page, needle) = audit_page_params(&q);
+    let records = match audit_file_records(&st, &u, &needle, since, until).await {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    };
+    let total = records.len();
+    let start = (page.saturating_sub(1).saturating_mul(per_page)) as usize;
+    let page_items: Vec<Value> = records
+        .into_iter()
+        .skip(start)
+        .take(per_page as usize)
+        .collect();
+    jresp(
+        StatusCode::OK,
+        json!({"ok": true, "records": page_items, "total": total, "page": page, "per_page": per_page}),
+    )
+}
+
+async fn audit_alarms(
+    Extension(st): Extension<Arc<ApiState>>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let u = match resolve_user(&st, &headers).await {
+        Some(u) => u,
+        None => return unauthorized(),
+    };
+    let (since, until) = match audit_window(&q) {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::BAD_REQUEST, e),
+    };
+    let (page, per_page, needle) = audit_page_params(&q);
+    let records = match audit_alarm_records(&st, &u, &needle, since, until).await {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    };
+    let total = records.len();
+    let start = (page.saturating_sub(1).saturating_mul(per_page)) as usize;
+    let page_items: Vec<Value> = records
+        .into_iter()
+        .skip(start)
+        .take(per_page as usize)
+        .collect();
+    jresp(
+        StatusCode::OK,
+        json!({"ok": true, "records": page_items, "total": total, "page": page, "per_page": per_page}),
+    )
+}
+
+// ------------------------------ audit export ------------------------------
+
+/// Per-export row cap (the official Pro console caps CSV exports
+/// at 1000 records); above it the export is refused so the
+/// operator narrows the range instead of getting a silent
+/// truncation.
+const AUDIT_EXPORT_LIMIT: usize = 1000;
+
+fn csv_cell(s: &str) -> String {
+    if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
+
+fn csv_line(cells: &[String]) -> String {
+    cells
+        .iter()
+        .map(|c| csv_cell(c))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Server-local "YYYY-MM-DD HH:MM:SS" for CSV timestamps (the
+/// console shows local time; exports match it).
+fn fmt_ts(epoch: i64) -> String {
+    use chrono::TimeZone;
+    chrono::Local
+        .timestamp_opt(epoch, 0)
+        .single()
+        .map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())
+        .unwrap_or_default()
+}
+
+fn jnum(v: &Value, key: &str) -> String {
+    v.get(key).map(jstr_val).unwrap_or_default()
+}
+
+/// GET /api/audit/export?type=conn|file|alarm — CSV of the records
+/// matching the caller's list filters (q / days / from / to),
+/// scoped to what the caller may see. The export is op-logged.
+async fn audit_export(
+    Extension(st): Extension<Arc<ApiState>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let u = match resolve_user(&st, &headers).await {
+        Some(u) => u,
+        None => return unauthorized(),
+    };
+    let typ = q.get("type").map(|s| s.as_str()).unwrap_or("conn");
+    if !matches!(typ, "conn" | "file" | "alarm") {
+        return err_resp(StatusCode::BAD_REQUEST, "unknown export type");
+    }
+    let (since, until) = match audit_window(&q) {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::BAD_REQUEST, e),
+    };
+    let needle = q
+        .get("q")
+        .map(|s| s.trim().to_lowercase())
+        .unwrap_or_default();
+    let mut lines: Vec<String> = Vec::new();
+    let total: usize;
+    match typ {
+        "file" => {
+            let records = match audit_file_records(&st, &u, &needle, since, until).await {
+                Ok(r) => r,
+                Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e),
+            };
+            total = records.len();
+            if total > AUDIT_EXPORT_LIMIT {
+                return err_resp(
+                    StatusCode::BAD_REQUEST,
+                    &format!(
+                        "记录数 {total} 超过导出上限 {AUDIT_EXPORT_LIMIT} 条，请缩小日期范围或加搜索条件"
+                    ),
+                );
+            }
+            lines.push(csv_line(&[
+                "time".into(),
+                "device_id".into(),
+                "hostname".into(),
+                "username".into(),
+                "peer_id".into(),
+                "peer_name".into(),
+                "peer_username".into(),
+                "ip".into(),
+                "type".into(),
+                "path".into(),
+                "is_file".into(),
+                "num".into(),
+                "files".into(),
+            ]));
+            for r in &records {
+                let files = r
+                    .get("files")
+                    .and_then(|f| f.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .map(|f| {
+                                let name = f.get(0).map(jstr_val).unwrap_or_default();
+                                let size = f.get(1).map(jstr_val).unwrap_or_default();
+                                if size.is_empty() {
+                                    name
+                                } else {
+                                    format!("{name} ({size})")
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    })
+                    .unwrap_or_default();
+                lines.push(csv_line(&[
+                    fmt_ts(r.get("received_at").and_then(|x| x.as_i64()).unwrap_or(0)),
+                    jnum(r, "device_id"),
+                    jnum(r, "hostname"),
+                    jnum(r, "username"),
+                    jnum(r, "peer_id"),
+                    jnum(r, "peer_name"),
+                    jnum(r, "peer_username"),
+                    jnum(r, "ip"),
+                    match r.get("typ").and_then(|x| x.as_i64()) {
+                        Some(0) => "send".to_string(),
+                        Some(1) => "receive".to_string(),
+                        Some(n) => n.to_string(),
+                        None => String::new(),
+                    },
+                    jnum(r, "path"),
+                    jnum(r, "is_file"),
+                    jnum(r, "num"),
+                    files,
+                ]));
+            }
+        }
+        "alarm" => {
+            let records = match audit_alarm_records(&st, &u, &needle, since, until).await {
+                Ok(r) => r,
+                Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e),
+            };
+            total = records.len();
+            if total > AUDIT_EXPORT_LIMIT {
+                return err_resp(
+                    StatusCode::BAD_REQUEST,
+                    &format!(
+                        "记录数 {total} 超过导出上限 {AUDIT_EXPORT_LIMIT} 条，请缩小日期范围或加搜索条件"
+                    ),
+                );
+            }
+            lines.push(csv_line(&[
+                "time".into(),
+                "device_id".into(),
+                "hostname".into(),
+                "username".into(),
+                "typ".into(),
+                "peer_id".into(),
+                "peer_name".into(),
+                "ip".into(),
+                "conn_audit_ref".into(),
+                "info".into(),
+            ]));
+            for r in &records {
+                let info_txt = r
+                    .get("info")
+                    .filter(|v| !v.is_null())
+                    .map(|v| v.to_string())
+                    .unwrap_or_default();
+                lines.push(csv_line(&[
+                    fmt_ts(r.get("received_at").and_then(|x| x.as_i64()).unwrap_or(0)),
+                    jnum(r, "device_id"),
+                    jnum(r, "hostname"),
+                    jnum(r, "username"),
+                    jnum(r, "typ"),
+                    jnum(r, "peer_id"),
+                    jnum(r, "peer_name"),
+                    jnum(r, "ip"),
+                    jnum(r, "conn_audit_ref"),
+                    info_txt,
+                ]));
+            }
+        }
+        _ => {
+            let rows = match audit_session_rows_range(&st.pool, since, until).await {
+                Ok(r) => r,
+                Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e),
+            };
+            let rows: Vec<AuditSessionRow> = rows
+                .into_iter()
+                .filter(|r| audit_session_visible(r, &u, &needle))
+                .collect();
+            total = rows.len();
+            if total > AUDIT_EXPORT_LIMIT {
+                return err_resp(
+                    StatusCode::BAD_REQUEST,
+                    &format!(
+                        "记录数 {total} 超过导出上限 {AUDIT_EXPORT_LIMIT} 条，请缩小日期范围或加搜索条件"
+                    ),
+                );
+            }
+            lines.push(csv_line(&[
+                "started_at".into(),
+                "ended_at".into(),
+                "status".into(),
+                "controlled_id".into(),
+                "controlled_hostname".into(),
+                "controlled_username".into(),
+                "controller_id".into(),
+                "controller_name".into(),
+                "controller_username".into(),
+                "controller_ip".into(),
+                "relayed".into(),
+                "duration_sec".into(),
+                "conn_type".into(),
+            ]));
+            for r in &rows {
+                let status = match (r.ended_at, r.closed_by) {
+                    (None, _) => "open",
+                    (Some(_), Some("stale")) => "closed_stale",
+                    (Some(_), Some("offline")) => "closed_offline",
+                    (Some(_), _) => "closed",
+                };
+                lines.push(csv_line(&[
+                    fmt_ts(r.started_at),
+                    r.ended_at.map(fmt_ts).unwrap_or_default(),
+                    status.to_string(),
+                    r.device_id.clone(),
+                    r.controlled_hostname.clone(),
+                    r.controlled_username.clone().unwrap_or_default(),
+                    r.controller_id.clone(),
+                    r.controller_name.clone(),
+                    r.controller_username.clone().unwrap_or_default(),
+                    r.controller_ip.clone(),
+                    match r.relayed {
+                        Some(true) => "relay".to_string(),
+                        Some(false) => "direct".to_string(),
+                        None => String::new(),
+                    },
+                    r.ended_at
+                        .map(|e| (e - r.started_at).to_string())
+                        .unwrap_or_default(),
+                    r.conn_type.clone(),
+                ]));
+            }
+        }
+    }
+    log_op(
+        &st,
+        &u.username,
+        &addr.ip().to_string(),
+        "audit_export",
+        &format!("type={typ} rows={total}"),
+    )
+    .await;
+    // BOM so Excel reads the UTF-8 content correctly.
+    let csv = format!("\u{feff}{}\r\n", lines.join("\r\n"));
+    let fname = format!(
+        "audit-{}-{}.csv",
+        typ,
+        chrono::Local::now().format("%Y%m%d")
+    );
+    let mut resp = (StatusCode::OK, csv).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        header::HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    if let Ok(v) = header::HeaderValue::from_str(&format!("attachment; filename=\"{fname}\"")) {
+        resp.headers_mut().insert(header::CONTENT_DISPOSITION, v);
+    }
+    resp
 }
 
 async fn tokens_list(Extension(st): Extension<Arc<ApiState>>, headers: HeaderMap) -> Response {
@@ -7541,6 +8234,9 @@ fn build_router_part(state: Arc<ApiState>, part: RouterPart) -> Router {
             .route("/dl/:token/:filename", get(download))
             // connection audit records posted by the controlled side
             .route("/api/audit/conn", post(audit_conn_post))
+            // file-transfer and alarm audit records, same reporter
+            .route("/api/audit/file", post(audit_file_post))
+            .route("/api/audit/alarm", post(audit_alarm_post))
             // relay agent endpoints (no session auth; HMAC + AEAD)
             .route("/api/relay/challenge", post(relay_challenge))
             .route("/api/relay/register", post(relay_register))
@@ -7567,6 +8263,9 @@ fn build_router_part(state: Arc<ApiState>, part: RouterPart) -> Router {
             .route("/api/admin/users/:name/:action", post(admin_user_action))
             .route("/api/devices", get(devices_list))
             .route("/api/audit/sessions", get(audit_sessions))
+            .route("/api/audit/files", get(audit_files))
+            .route("/api/audit/alarms", get(audit_alarms))
+            .route("/api/audit/export", get(audit_export))
             .route("/api/tokens", get(tokens_list).post(tokens_create))
             .route("/api/tokens/:id", delete(tokens_delete).patch(tokens_rename))
             .route("/api/admin/settings", get(settings_get).post(settings_post))
@@ -9609,6 +10308,308 @@ mod tests {
             let _ = std::fs::remove_file(&path);
         });
     }
+
+    // ---- file-transfer & alarm audit + export ----
+
+    async fn audit_resp(resp: Response) -> (StatusCode, Vec<u8>, HeaderMap) {
+        let status = resp.status();
+        let headers = resp.headers().clone();
+        let bytes = hyper::body::to_bytes(resp.into_body())
+            .await
+            .unwrap_or_default()
+            .to_vec();
+        (status, bytes, headers)
+    }
+
+    fn file_audit_body(nonce: &str) -> String {
+        json!({
+            "id": "111",
+            "uuid": "dXV1aWQx",
+            "peer_id": "222",
+            "conn_id": 7,
+            "type": 0,
+            "path": "/docs",
+            "is_file": false,
+            "info": json!({
+                "ip": "203.0.113.9",
+                "name": "bob-pc",
+                "num": 2,
+                "files": [["a.txt", 123], ["b.zip", 456]],
+            })
+            .to_string(),
+            "nonce": nonce,
+        })
+        .to_string()
+    }
+
+    fn alarm_audit_body(nonce: &str) -> String {
+        json!({
+            "id": "111",
+            "uuid": "dXV1aWQx",
+            "typ": 1,
+            "info": json!({"ip": "203.0.113.9", "id": "222", "name": "bob-pc"}).to_string(),
+            "conn_id": 7,
+            "nonce": nonce,
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn audit_file_post_stores_and_dedups() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-file-ok").await;
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            let body = file_audit_body("f-1");
+            let (s, b, _) = audit_resp(audit_file_post(Extension(st.clone()), body.clone()).await).await;
+            assert_eq!(s, StatusCode::OK);
+            assert!(b.is_empty(), "success body must be empty per client contract");
+            // Retry with the same nonce: still one row.
+            let (s, b, _) = audit_resp(audit_file_post(Extension(st.clone()), body).await).await;
+            assert_eq!(s, StatusCode::OK);
+            assert!(b.is_empty());
+            let n = v39_count(&st.pool, "select count(*) as c from audit_file where nonce=?", "f-1").await;
+            assert_eq!(n, 1);
+            let row = sqlx::query("select peer_id, typ, path, is_file, info from audit_file where nonce=?")
+                .bind("f-1")
+                .fetch_one(&st.pool)
+                .await
+                .expect("file audit row");
+            assert_eq!(row.try_get::<String, _>("peer_id").unwrap_or_default(), "222");
+            assert_eq!(row.try_get::<i64, _>("typ").unwrap_or(-1), 0);
+            assert_eq!(row.try_get::<String, _>("path").unwrap_or_default(), "/docs");
+            assert_eq!(row.try_get::<i64, _>("is_file").unwrap_or(-1), 0);
+            let info: Value = serde_json::from_str(&row.try_get::<String, _>("info").unwrap_or_default())
+                .expect("info json");
+            assert_eq!(info["num"], 2);
+            assert_eq!(info["files"][0][0], "a.txt");
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    #[test]
+    fn audit_file_alarm_post_rejections() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-file-403").await;
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            // Unknown device: 403 for both endpoints.
+            let bad = json!({"id": "999", "uuid": "dXV1aWQ5", "nonce": "x-1", "typ": 0}).to_string();
+            let (s, _, _) = audit_resp(audit_file_post(Extension(st.clone()), bad.clone()).await).await;
+            assert_eq!(s, StatusCode::FORBIDDEN);
+            let (s, _, _) = audit_resp(audit_alarm_post(Extension(st.clone()), bad).await).await;
+            assert_eq!(s, StatusCode::FORBIDDEN);
+            // Wrong uuid for a known device: 403.
+            let bad = json!({"id": "111", "uuid": "d3Jvbmd1dWlk", "nonce": "x-2", "typ": 0}).to_string();
+            let (s, _, _) = audit_resp(audit_alarm_post(Extension(st.clone()), bad).await).await;
+            assert_eq!(s, StatusCode::FORBIDDEN);
+            // Missing nonce / malformed JSON: 400.
+            let (s, _, _) = audit_resp(audit_file_post(Extension(st.clone()), "{\"id\":\"111\",\"uuid\":\"dXV1aWQx\"}".to_string()).await).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+            let (s, _, _) = audit_resp(audit_alarm_post(Extension(st.clone()), "not json".to_string()).await).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+            let n = v39_count(&st.pool, "select count(*) as c from audit_file where nonce != ?", "").await;
+            assert_eq!(n, 0);
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    #[test]
+    fn audit_alarm_post_stores_with_ref() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-alarm-ok").await;
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            let (s, b, _) = audit_resp(audit_alarm_post(Extension(st.clone()), alarm_audit_body("al-1")).await).await;
+            assert_eq!(s, StatusCode::OK);
+            assert!(b.is_empty());
+            // Whitelist alarms carry conn_audit_ref.
+            let wl = json!({
+                "id": "111",
+                "uuid": "dXV1aWQx",
+                "typ": 0,
+                "info": json!({"ip": "198.51.100.7", "id": "222", "name": "bob-pc"}).to_string(),
+                "conn_id": 9,
+                "conn_audit_ref": "ref-abc",
+                "nonce": "al-2",
+            })
+            .to_string();
+            let (s, _, _) = audit_resp(audit_alarm_post(Extension(st.clone()), wl).await).await;
+            assert_eq!(s, StatusCode::OK);
+            let row = sqlx::query("select typ, conn_audit_ref from audit_alarm where nonce=?")
+                .bind("al-2")
+                .fetch_one(&st.pool)
+                .await
+                .expect("alarm row");
+            assert_eq!(row.try_get::<i64, _>("typ").unwrap_or(-1), 0);
+            assert_eq!(row.try_get::<String, _>("conn_audit_ref").unwrap_or_default(), "ref-abc");
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    async fn audit_list_call(
+        st: &Arc<ApiState>,
+        which: &str,
+        headers: HeaderMap,
+        q: HashMap<String, String>,
+    ) -> (StatusCode, Value) {
+        let resp = if which == "files" {
+            audit_files(Extension(st.clone()), headers, Query(q)).await
+        } else {
+            audit_alarms(Extension(st.clone()), headers, Query(q)).await
+        };
+        let (status, bytes, _) = audit_resp(resp).await;
+        let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, v)
+    }
+
+    #[test]
+    fn audit_files_alarms_scoping_and_search() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-fa-scope").await;
+            create_user(&st.pool, "admin", "admin123").await.expect("admin");
+            create_user(&st.pool, "alice", "alice123").await.expect("alice");
+            create_user(&st.pool, "carol", "carol123").await.expect("carol");
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            v40_seed_device(&st, "222", "dXV1aWQy", Some("bob")).await;
+            audit_resp(audit_file_post(Extension(st.clone()), file_audit_body("f-1")).await).await;
+            audit_resp(audit_alarm_post(Extension(st.clone()), alarm_audit_body("al-1")).await).await;
+            let admin_sid = new_web_session(&st, "admin").await.expect("admin sid");
+            let alice_sid = new_web_session(&st, "alice").await.expect("alice sid");
+            let carol_sid = new_web_session(&st, "carol").await.expect("carol sid");
+            for (which, sid, want) in [
+                ("files", &admin_sid, 1),
+                ("files", &alice_sid, 1),
+                ("files", &carol_sid, 0),
+                ("alarms", &admin_sid, 1),
+                ("alarms", &alice_sid, 1),
+                ("alarms", &carol_sid, 0),
+            ] {
+                let (s, v) = audit_list_call(&st, which, v39_sid_headers(sid), HashMap::new()).await;
+                assert_eq!(s, StatusCode::OK, "{which}");
+                assert_eq!(v["total"].as_i64().unwrap_or(-1), want, "{which} sid {sid}");
+            }
+            // Bob owns the controller device 222: he sees the record
+            // as its controller.
+            create_user(&st.pool, "bob", "bob123456").await.expect("bob");
+            let bob_sid = new_web_session(&st, "bob").await.expect("bob sid");
+            let (s, v) = audit_list_call(&st, "files", v39_sid_headers(&bob_sid), HashMap::new()).await;
+            assert_eq!(s, StatusCode::OK);
+            assert_eq!(v["total"].as_i64().unwrap_or(-1), 1);
+            // Record content: parsed info surfaces peer + files.
+            let (s, v) = audit_list_call(&st, "files", v39_sid_headers(&admin_sid), HashMap::new()).await;
+            assert_eq!(s, StatusCode::OK);
+            let rec = &v["records"][0];
+            assert_eq!(rec["device_id"], "111");
+            assert_eq!(rec["username"], "alice");
+            assert_eq!(rec["peer_id"], "222");
+            assert_eq!(rec["peer_name"], "bob-pc");
+            assert_eq!(rec["peer_username"], "bob");
+            assert_eq!(rec["ip"], "203.0.113.9");
+            assert_eq!(rec["num"], 2);
+            assert_eq!(rec["files"][1][0], "b.zip");
+            // Search by file name and by alarm peer ip.
+            let mut q = HashMap::new();
+            q.insert("q".to_string(), "a.txt".to_string());
+            let (_, v) = audit_list_call(&st, "files", v39_sid_headers(&admin_sid), q).await;
+            assert_eq!(v["total"].as_i64().unwrap_or(-1), 1);
+            let mut q = HashMap::new();
+            q.insert("q".to_string(), "nomatch".to_string());
+            let (_, v) = audit_list_call(&st, "alarms", v39_sid_headers(&admin_sid), q).await;
+            assert_eq!(v["total"].as_i64().unwrap_or(-1), 0);
+            // Unauthenticated: 401.
+            let (s, _) = audit_list_call(&st, "files", HeaderMap::new(), HashMap::new()).await;
+            assert_eq!(s, StatusCode::UNAUTHORIZED);
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    async fn audit_export_call(
+        st: &Arc<ApiState>,
+        headers: HeaderMap,
+        q: HashMap<String, String>,
+    ) -> (StatusCode, Vec<u8>, HeaderMap) {
+        let addr = SocketAddr::from(([127, 0, 0, 1], 9000));
+        audit_resp(audit_export(Extension(st.clone()), ConnectInfo(addr), headers, Query(q)).await).await
+    }
+
+    #[test]
+    fn audit_export_csv_scoping_and_log() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-export").await;
+            create_user(&st.pool, "admin", "admin123").await.expect("admin");
+            create_user(&st.pool, "carol", "carol123").await.expect("carol");
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            v40_seed_device(&st, "222", "dXV1aWQy", Some("bob")).await;
+            audit_resp(audit_file_post(Extension(st.clone()), file_audit_body("f-1")).await).await;
+            audit_resp(audit_alarm_post(Extension(st.clone()), alarm_audit_body("al-1")).await).await;
+            v40_post(&st, &v40_new_body("111", "dXV1aWQx", 7, "c-1", "203.0.113.9")).await;
+            let admin_sid = new_web_session(&st, "admin").await.expect("admin sid");
+            // File export: CSV with header + one data row.
+            let mut q = HashMap::new();
+            q.insert("type".to_string(), "file".to_string());
+            let (s, b, h) = audit_export_call(&st, v39_sid_headers(&admin_sid), q).await;
+            assert_eq!(s, StatusCode::OK);
+            assert_eq!(
+                h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or(""),
+                "text/csv; charset=utf-8"
+            );
+            let text = String::from_utf8_lossy(&b).to_string();
+            assert!(text.contains("device_id"), "csv header: {text}");
+            assert!(text.contains("a.txt (123)"), "csv files cell: {text}");
+            assert!(text.contains(",send,"), "csv type cell: {text}");
+            // Alarm + conn exports work too.
+            for t in ["alarm", "conn"] {
+                let mut q = HashMap::new();
+                q.insert("type".to_string(), t.to_string());
+                let (s, b, _) = audit_export_call(&st, v39_sid_headers(&admin_sid), q).await;
+                assert_eq!(s, StatusCode::OK, "{t}");
+                assert!(b.len() > 10, "{t} csv too small");
+            }
+            // Carol sees nothing: her file export has only the header.
+            let carol_sid = new_web_session(&st, "carol").await.expect("carol sid");
+            let mut q = HashMap::new();
+            q.insert("type".to_string(), "file".to_string());
+            let (s, b, _) = audit_export_call(&st, v39_sid_headers(&carol_sid), q).await;
+            assert_eq!(s, StatusCode::OK);
+            let text = String::from_utf8_lossy(&b).to_string();
+            assert_eq!(text.trim_end().lines().count(), 1, "header only: {text}");
+            // Exports are op-logged (3 admin exports + carol's = 4).
+            let n = v39_count(&st.pool, "select count(*) as c from op_log where action=?", "audit_export").await;
+            assert_eq!(n, 4);
+            // Unknown type: 400.
+            let mut q = HashMap::new();
+            q.insert("type".to_string(), "bogus".to_string());
+            let (s, _, _) = audit_export_call(&st, v39_sid_headers(&admin_sid), q).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
+    #[test]
+    fn audit_export_over_limit_400() {
+        v39_block(async {
+            let (st, path) = v39_test_state("audit-export-limit").await;
+            create_user(&st.pool, "admin", "admin123").await.expect("admin");
+            v40_seed_device(&st, "111", "dXV1aWQx", Some("alice")).await;
+            // Seed LIMIT+1 file rows directly (nonce-unique).
+            for i in 0..(AUDIT_EXPORT_LIMIT + 1) {
+                sqlx::query("insert into audit_file(nonce, device_id, conn_id, typ, info, received_at) values(?, '111', 1, 0, '{}', ?)")
+                    .bind(format!("bulk-{i}"))
+                    .bind(now())
+                    .execute(&st.pool)
+                    .await
+                    .expect("seed row");
+            }
+            let admin_sid = new_web_session(&st, "admin").await.expect("admin sid");
+            let mut q = HashMap::new();
+            q.insert("type".to_string(), "file".to_string());
+            q.insert("days".to_string(), "0".to_string());
+            let (s, b, _) = audit_export_call(&st, v39_sid_headers(&admin_sid), q).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+            let text = String::from_utf8_lossy(&b).to_string();
+            assert!(text.contains("1000"), "limit message: {text}");
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+
 
     #[test]
     fn audit_session_assembly_open_and_closed() {
