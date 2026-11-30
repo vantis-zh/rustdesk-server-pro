@@ -3101,10 +3101,12 @@ async function loadAudit(page){
       const dur=open?fmtDur(Date.now()/1000-s.started_at):fmtDur(s.duration_sec);
       const relay=s.relayed===true?t('aud.relayed'):s.relayed===false?t('aud.direct'):t('aud.unknown');
       const closedMark=s.closed_by==='stale'?' <span class="muted">'+t('aud.closed_stale')+'</span>':s.closed_by==='offline'?' <span class="muted">'+t('aud.closed_offline')+'</span>':'';
-      return `<tr><td class="trunc" title="${esc(new Date(s.started_at*1000).toLocaleString())}">${new Date(s.started_at*1000).toLocaleString()}</td><td>${whoCell(s.controller_id,s.controller_name,s.controller_username)}</td><td>${whoCell(s.device_id,s.controlled_hostname,s.controlled_username)}</td><td class="trunc" title="${esc(s.controller_ip||'-')}">${esc(s.controller_ip||'-')}</td><td>${relay}</td><td class="nowrap">${dur}</td><td>${open?'<span class="pill on">'+t('aud.open')+'</span> <button class="ghost" onclick="disconnectSession(\'${esc(s.device_id)}\',${s.conn_id})">${t('aud.disconnect')}</button>':'<span class="pill off">'+t('aud.closed')+'</span>'+closedMark}</td></tr>`;
+      const statusCell=open?'<span class="pill on">'+t('aud.open')+'</span> <button class="ghost" data-disc-did="'+esc(s.device_id)+'" data-disc-cid="'+s.conn_id+'">'+t('aud.disconnect')+'</button>':'<span class="pill off">'+t('aud.closed')+'</span>'+closedMark;
+      return `<tr><td class="trunc" title="${esc(new Date(s.started_at*1000).toLocaleString())}">${new Date(s.started_at*1000).toLocaleString()}</td><td>${whoCell(s.controller_id,s.controller_name,s.controller_username)}</td><td>${whoCell(s.device_id,s.controlled_hostname,s.controlled_username)}</td><td class="trunc" title="${esc(s.controller_ip||'-')}">${esc(s.controller_ip||'-')}</td><td>${relay}</td><td class="nowrap">${dur}</td><td>${statusCell}</td></tr>`;
     }).join('')+TABLE_CLOSE;}
   const pages=Math.max(1,Math.ceil(j.total/j.per_page));
   $('aud-pager').innerHTML='<button class="ghost" id="aud-prev"'+(AUDIT_PAGE<=1?' disabled':'')+'>'+t('aud.prev')+'</button> <span class="muted">'+t('aud.page').replace('{p}',AUDIT_PAGE).replace('{n}',pages).replace('{t}',j.total)+'</span> <button class="ghost" id="aud-next"'+(AUDIT_PAGE>=pages?' disabled':'')+'>'+t('aud.next')+'</button>';
+  document.querySelectorAll('#aud-list [data-disc-did]').forEach(b=>{b.onclick=()=>disconnectSession(b.dataset.discDid,+b.dataset.discCid);});
   $('aud-prev').onclick=()=>loadAudit(AUDIT_PAGE-1);
   $('aud-next').onclick=()=>loadAudit(AUDIT_PAGE+1);
 }
