@@ -54,7 +54,17 @@ label:has(>input[type="checkbox"]){font-size:14.5px}
 button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;font-size:14px;line-height:20px;white-space:nowrap;flex-shrink:0}
 button:hover{background:var(--accent-hover)}button.danger{background:var(--danger)}button.danger:hover{background:var(--danger-hover)}button.ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
 button.ghost:hover{background:var(--surface-2)}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}td,th{padding:8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{font-size:12px;font-weight:500}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);text-align:center;vertical-align:middle}td:last-child,th:last-child{border-right:0}th{font-size:12px;font-weight:500}
+tbody tr:nth-child(even) td,tbody tr:nth-child(even) th{background:var(--surface-2)}
+tbody tr:hover td,tbody tr:hover th{background:var(--accent-soft)}
+/* text-align centers inline cell content (text, .pill, .os-chip,
+   .badge, .avatar + name, button groups); the one block-level flex
+   structure inside a cell — the generated-client download link row
+   (.dl) — centers as a group instead, with its input no longer
+   stretching to fill the cell. Scoped to .table-wrapper so .dl rows
+   outside tables (config card, link banners) keep full-width inputs. */
+.table-wrapper td .dl{justify-content:center}
+.table-wrapper td .dl input{flex:0 1 220px}
 .err{color:var(--err);min-height:20px}.ok{color:var(--ok)}.muted{color:var(--muted);font-size:12.5px}
 /* Font-size role alignment with the UI preview type scale: generic
    auxiliary text is .muted (12.5px); the roles below keep their own
@@ -109,6 +119,11 @@ td.trunc:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .table-wrapper tr{margin-block-end:1.5rem;border:1px solid var(--border)}
 .table-wrapper tbody th{position:sticky;inset-block-start:0;z-index:2;background:var(--thead)}
 .table-wrapper td.trunc,.table-wrapper td.nowrap{white-space:normal;overflow:visible;text-overflow:clip}
+.table-wrapper td,.table-wrapper th{border-right:0;text-align:left}
+.table-wrapper td .dl{justify-content:flex-start}
+.table-wrapper td .dl input{flex:1}
+.table-wrapper tbody tr:nth-child(even) td,.table-wrapper tbody tr:hover td{background:transparent}
+.table-wrapper tbody tr.srch-hit td{background:var(--accent-soft)}
 .table-wrapper td.trunc .os-chip{white-space:normal;overflow-wrap:anywhere}
 .table-wrapper td:nth-child(1)::before{content:var(--label-1) ": ";font-weight:500;color:var(--muted)}
 .table-wrapper td:nth-child(2)::before{content:var(--label-2) ": ";font-weight:500;color:var(--muted)}
@@ -195,7 +210,7 @@ b,strong{font-weight:600}
 .srch-item:hover{background:var(--surface-2)}
 .srch-item .sub{display:block;font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srch-empty{padding:9px 10px;font-size:13px;color:var(--text-3)}
-.srch-hit td{background:var(--accent-soft)}
+tbody tr.srch-hit td{background:var(--accent-soft)}
 /* Overview stat cards: soft tinted icon block (preview language). */
 .stat-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
 .stat-ic svg{width:20px;height:20px;display:block}
