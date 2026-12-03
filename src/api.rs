@@ -697,8 +697,8 @@ async fn init_db(path: &str) -> Result<SqlitePool, String> {
         }
     }
     // Avatars: a preset id (see AVATAR_PRESETS) or a data: URL for an
-    // uploaded image; empty for pre-existing rows, which fall back to
-    // a stable per-username preset at read time.
+    // uploaded image; empty for pre-existing rows, which get a random
+    // preset assigned once and persisted on first read (resolve_avatar).
     for s in ["alter table users add column avatar text not null default ''"] {
         if let Err(e) = sqlx::query(s).execute(&pool).await {
             let msg = e.to_string();
@@ -775,14 +775,34 @@ fn random_avatar_preset() -> &'static str {
     AVATAR_PRESETS[idx]
 }
 
-/// The avatar to display: the stored value, or — for rows created
-/// before avatars existed — a stable per-username preset.
-fn effective_avatar(stored: &str, username: &str) -> String {
+/// The avatar to display, with the database as the single source of
+/// truth: the stored value when there is one. A row whose stored
+/// avatar is still empty (created before avatars existed) gets a
+/// random preset assigned ONCE and persisted here; the conditional
+/// update keeps concurrent requests from overwriting each other's
+/// pick, and the re-read returns whichever value actually landed, so
+/// every later read — and any later PATCH — works off the stored row.
+async fn resolve_avatar(pool: &SqlitePool, stored: &str, username: &str) -> String {
     if !stored.is_empty() {
         return stored.to_string();
     }
-    let h: usize = username.bytes().map(|b| b as usize).sum();
-    AVATAR_PRESETS[h % AVATAR_PRESETS.len()].to_string()
+    let pick = random_avatar_preset();
+    let _ = sqlx::query("update users set avatar=? where username=? and avatar=''")
+        .bind(pick)
+        .bind(username)
+        .execute(pool)
+        .await;
+    let row = sqlx::query("select avatar from users where username=?")
+        .bind(username)
+        .fetch_optional(pool)
+        .await;
+    if let Ok(Some(r)) = row {
+        let landed = r.try_get::<String, _>("avatar").unwrap_or_default();
+        if !landed.is_empty() {
+            return landed;
+        }
+    }
+    pick.to_string()
 }
 
 /// Validate a client-supplied avatar value: a preset id, or a
@@ -2308,7 +2328,7 @@ async fn stored_avatar(st: &ApiState, username: &str) -> String {
         Ok(Some(r)) => r.try_get::<String, _>("avatar").unwrap_or_default(),
         _ => String::new(),
     };
-    effective_avatar(&stored, username)
+    resolve_avatar(&st.pool, &stored, username).await
 }
 
 async fn me(Extension(st): Extension<Arc<ApiState>>, headers: HeaderMap) -> Response {
@@ -2526,20 +2546,19 @@ async fn admin_users(Extension(st): Extension<Arc<ApiState>>, headers: HeaderMap
         Ok(r) => r,
         Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
     };
-    let users: Vec<Value> = rows
-        .iter()
-        .map(|r| {
-            let username = r.try_get::<String, _>("username").unwrap_or_default();
-            let stored = r.try_get::<String, _>("avatar").unwrap_or_default();
-            json!({
-                "username": username,
-                "is_admin": r.try_get::<i64, _>("is_admin").unwrap_or(0) != 0,
-                "disabled": r.try_get::<i64, _>("disabled").unwrap_or(0) != 0,
-                "created_at": r.try_get::<i64, _>("created_at").unwrap_or(0),
-                "avatar": effective_avatar(&stored, &username),
-            })
-        })
-        .collect();
+    let mut users: Vec<Value> = Vec::new();
+    for r in &rows {
+        let username = r.try_get::<String, _>("username").unwrap_or_default();
+        let stored = r.try_get::<String, _>("avatar").unwrap_or_default();
+        let avatar = resolve_avatar(&st.pool, &stored, &username).await;
+        users.push(json!({
+            "username": username,
+            "is_admin": r.try_get::<i64, _>("is_admin").unwrap_or(0) != 0,
+            "disabled": r.try_get::<i64, _>("disabled").unwrap_or(0) != 0,
+            "created_at": r.try_get::<i64, _>("created_at").unwrap_or(0),
+            "avatar": avatar,
+        }));
+    }
     jresp(StatusCode::OK, json!({ "ok": true, "users": users }))
 }
 
