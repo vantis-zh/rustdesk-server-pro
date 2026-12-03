@@ -10,6 +10,8 @@ A self-hosted remote desktop server based on the official open-source [rustdesk-
 
 ![Console device list](docs/images/console-devices-en.png)
 
+![Console device log](docs/images/console-logs-en.png)
+
 ## Extra features over the official open-source edition
 
 - **Account system**: registration / login (the first registered account becomes admin); console login protected by an image captcha; the official client signs in with the same account, and devices are auto-bound to their owner account
