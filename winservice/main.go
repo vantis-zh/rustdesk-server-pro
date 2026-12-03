@@ -182,16 +182,30 @@ type supervisor struct {
 	cfg  serverConfig
 	stop chan struct{}
 	mu   sync.Mutex
+	cond *sync.Cond
 	cmds map[string]*exec.Cmd
+	// hold: a child named here must not be (re)started. Set while a
+	// staged-update swap stops the children to replace their exes.
+	hold map[string]bool
+	// expectExit: the child's current process was killed on purpose
+	// (a staged-update swap), so its exit is not "unexpected".
+	expectExit map[string]bool
+	// swapMu serializes staged-update swap cycles between the two
+	// child loops.
+	swapMu sync.Mutex
 }
 
 func newSupervisor(dir string) *supervisor {
-	return &supervisor{
-		dir:  dir,
-		cfg:  loadConfig(dir),
-		stop: make(chan struct{}),
-		cmds: make(map[string]*exec.Cmd),
+	s := &supervisor{
+		dir:        dir,
+		cfg:        loadConfig(dir),
+		stop:       make(chan struct{}),
+		cmds:       make(map[string]*exec.Cmd),
+		hold:       make(map[string]bool),
+		expectExit: make(map[string]bool),
 	}
+	s.cond = sync.NewCond(&s.mu)
+	return s
 }
 
 func (s *supervisor) stopped() bool {
@@ -204,27 +218,80 @@ func (s *supervisor) stopped() bool {
 }
 
 // applyStagedUpdates swaps in binaries staged by the console's
-// one-click update (hbbs.exe.new / hbbr.exe.new) before a child is
-// (re)started. At this point the child is not running, so its exe
-// file is not locked on Windows. A failed swap is only logged; the
-// old binary keeps running and the next restart retries. The staged
-// marker (update/staged.json) is dropped once neither .new file
-// remains. Both child loops call this, so the swap is serialized on
-// the supervisor mutex.
+// one-click update (hbbs.exe.new / hbbr.exe.new). A running child's
+// exe is locked on Windows, so a swap first holds BOTH children,
+// stops the ones whose exe is being replaced, waits for them to be
+// reaped, and only then renames; the child loops restart them
+// afterwards (hbbs first — the hbbr loop waits for hbbs to be up).
+// A failed rename is only logged; the old binary is restarted and
+// the next swap retries. The staged marker (update/staged.json) is
+// dropped once neither .new file remains. Both child loops call
+// this, so swap cycles are serialized on swapMu.
 func (s *supervisor) applyStagedUpdates() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.swapMu.Lock()
+	defer s.swapMu.Unlock()
+	var pending []string
 	for _, name := range []string{"hbbs.exe", "hbbr.exe"} {
-		staged := filepath.Join(s.dir, name+".new")
-		if _, err := os.Stat(staged); err != nil {
-			continue
+		if _, err := os.Stat(filepath.Join(s.dir, name+".new")); err == nil {
+			pending = append(pending, name)
 		}
+	}
+	if len(pending) == 0 {
+		s.dropStagedMarker()
+		return
+	}
+	// Hold both children so neither loop restarts one mid-swap,
+	// then stop the running children whose exe will be replaced.
+	s.mu.Lock()
+	for _, name := range []string{"hbbs.exe", "hbbr.exe"} {
+		s.hold[name] = true
+	}
+	for _, name := range pending {
+		if cmd, ok := s.cmds[name]; ok && cmd.Process != nil {
+			s.expectExit[name] = true
+			_ = cmd.Process.Kill()
+		}
+	}
+	s.mu.Unlock()
+	// Wait until the killed children are reaped (their cmds entries
+	// are removed by the child loops). On timeout, proceed anyway:
+	// the rename then fails, is logged, and the old binary restarts.
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		s.mu.Lock()
+		reaped := true
+		for _, name := range pending {
+			if _, ok := s.cmds[name]; ok {
+				reaped = false
+			}
+		}
+		s.mu.Unlock()
+		if reaped {
+			break
+		}
+		if s.stopped() {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	for _, name := range pending {
+		staged := filepath.Join(s.dir, name+".new")
 		if err := os.Rename(staged, filepath.Join(s.dir, name)); err != nil {
 			svcLog("应用暂存更新失败 %s: %v（下次重启再试）", name, err)
 			continue
 		}
 		svcLog("已应用暂存更新：%s", name)
 	}
+	s.dropStagedMarker()
+	s.mu.Lock()
+	for _, name := range []string{"hbbs.exe", "hbbr.exe"} {
+		delete(s.hold, name)
+	}
+	s.cond.Broadcast()
+	s.mu.Unlock()
+}
+
+func (s *supervisor) dropStagedMarker() {
 	if _, err := os.Stat(filepath.Join(s.dir, "hbbs.exe.new")); err == nil {
 		return
 	}
@@ -232,6 +299,36 @@ func (s *supervisor) applyStagedUpdates() {
 		return
 	}
 	_ = os.Remove(filepath.Join(s.dir, "update", "staged.json"))
+}
+
+// waitNotHeld parks a child loop while a staged-update swap holds
+// the child, until the swap releases it or the service stops.
+func (s *supervisor) waitNotHeld(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for s.hold[name] && !s.stopped() {
+		s.cond.Wait()
+	}
+}
+
+// waitHbbsRunning parks the hbbr loop until hbbs is up, so after a
+// staged-update swap the children restart hbbs-first (hbbs also
+// creates id_ed25519, which hbbr -k - needs). Times out after 15 s
+// so hbbr is never blocked forever.
+func (s *supervisor) waitHbbsRunning() {
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if s.stopped() {
+			return
+		}
+		s.mu.Lock()
+		_, ok := s.cmds["hbbs.exe"]
+		s.mu.Unlock()
+		if ok {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // runChild starts one child and keeps it alive: an unexpected exit is
@@ -244,6 +341,18 @@ func (s *supervisor) runChild(name string, args []string) {
 			return
 		}
 		s.applyStagedUpdates()
+		s.waitNotHeld(name)
+		if s.stopped() {
+			return
+		}
+		// hbbs first: after a staged-update swap both loops are
+		// released together, so hbbr waits until hbbs is up.
+		if name == "hbbr.exe" {
+			s.waitHbbsRunning()
+			if s.stopped() {
+				return
+			}
+		}
 		// v37: hbbr -k - would generate its own keypair if
 		// id_ed25519 did not exist yet, diverging from hbbs.
 		// Never start hbbr before the key file exists; wait for
@@ -293,9 +402,17 @@ func (s *supervisor) runChild(name string, args []string) {
 		}
 		s.mu.Lock()
 		delete(s.cmds, name)
+		expected := s.expectExit[name]
+		delete(s.expectExit, name)
 		s.mu.Unlock()
 		if s.stopped() {
 			return
+		}
+		if expected {
+			// Killed by a staged-update swap: loop at once; the
+			// swap holds this child until the new binary is in
+			// place (see waitNotHeld).
+			continue
 		}
 		svcLog("%s 意外退出: %v（3 秒后重启）", name, waitErr)
 		select {
@@ -310,6 +427,8 @@ func (s *supervisor) shutdown() {
 	close(s.stop)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Wake child loops parked in waitNotHeld so they can exit.
+	s.cond.Broadcast()
 	for name, cmd := range s.cmds {
 		if cmd.Process != nil {
 			svcLog("停止 %s pid=%d", name, cmd.Process.Pid)
