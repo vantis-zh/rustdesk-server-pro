@@ -536,8 +536,9 @@ async fn log_op(st: &ApiState, username: &str, ip: &str, action: &str, detail: &
     .await;
 }
 
-/// Delete op_log rows older than the retention setting (days <= 0
-/// disables cleanup). Runs at startup and on settings save.
+/// Delete op_log and device_presence rows older than the retention
+/// setting (days <= 0 disables cleanup). Runs at startup and on
+/// settings save.
 async fn cleanup_op_log(st: &ApiState) {
     let days: i64 = get_setting(&st.pool, "op_log_retention_days")
         .await
@@ -549,6 +550,10 @@ async fn cleanup_op_log(st: &ApiState) {
     }
     let cutoff = now() - days * 86_400;
     let _ = sqlx::query("delete from op_log where ts < ?")
+        .bind(cutoff)
+        .execute(&st.pool)
+        .await;
+    let _ = sqlx::query("delete from device_presence where ts < ?")
         .bind(cutoff)
         .execute(&st.pool)
         .await;
@@ -644,6 +649,13 @@ async fn init_db(path: &str) -> Result<SqlitePool, String> {
         // listed conn_ids itself). Rows are cleared once the device
         // stops reporting the conn as alive.
         "create table if not exists pending_disconnect(device_id text not null, conn_id integer not null, requested_by text not null default '', requested_at integer not null default 0, primary key(device_id, conn_id))",
+        // Device online/offline history: "online" rows are written by
+        // the heartbeat handler on a state flip; "offline" rows are
+        // inferred by a periodic scan and timestamped at the device's
+        // last heartbeat, not the scan time.
+        "create table if not exists device_presence(id integer primary key autoincrement, device_id text not null, username text not null default '', event text not null, ts integer not null)",
+        "create index if not exists idx_presence_device on device_presence(device_id, id)",
+        "create index if not exists idx_presence_ts on device_presence(ts)",
     ];
     for s in stmts {
         sqlx::query(s)
@@ -1466,6 +1478,117 @@ async fn reap_audit_sessions(
     }
 }
 
+/// Online window shared with the console device list: a device
+/// counts as online while its last heartbeat is younger than this.
+const DEVICE_ONLINE_WINDOW_SECS: i64 = 300;
+
+/// The newest presence event recorded for a device, if any.
+async fn latest_presence_event(pool: &SqlitePool, device_id: &str) -> Option<String> {
+    let row = sqlx::query(
+        "select event from device_presence where device_id=? order by id desc limit 1",
+    )
+    .bind(device_id)
+    .fetch_optional(pool)
+    .await;
+    match row {
+        Ok(Some(r)) => r.try_get::<String, _>("event").ok(),
+        _ => None,
+    }
+}
+
+async fn insert_presence(pool: &SqlitePool, device_id: &str, username: &str, event: &str, ts: i64) {
+    let _ = sqlx::query(
+        "insert into device_presence(device_id, username, event, ts) values(?, ?, ?, ?)",
+    )
+    .bind(device_id)
+    .bind(username)
+    .bind(event)
+    .bind(ts)
+    .execute(pool)
+    .await;
+}
+
+/// Record an "online" event when a heartbeat shows a device coming
+/// up: it is new, its previous heartbeat is older than the online
+/// window, or it has no presence history yet (first heartbeat after
+/// this feature lands). Only state flips are recorded — when the
+/// latest event is already "online" the open period just continues,
+/// so steady heartbeats never add rows.
+async fn record_presence_online(
+    pool: &SqlitePool,
+    device_id: &str,
+    uuid: &str,
+    prev_last_seen: Option<i64>,
+    at: i64,
+) {
+    let latest = latest_presence_event(pool, device_id).await;
+    if latest.as_deref() == Some("online") {
+        return;
+    }
+    let came_up = latest.is_none()
+        || prev_last_seen.map_or(true, |p| at - p > DEVICE_ONLINE_WINDOW_SECS);
+    if !came_up {
+        return;
+    }
+    // The owner as stored after the upsert (a fresh bind wins).
+    let username = match sqlx::query("select username from devices where device_id=? and uuid=?")
+        .bind(device_id)
+        .bind(uuid)
+        .fetch_optional(pool)
+        .await
+    {
+        Ok(Some(r)) => r
+            .try_get::<Option<String>, _>("username")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        _ => String::new(),
+    };
+    insert_presence(pool, device_id, &username, "online", at).await;
+}
+
+/// Infer "offline" events: a device whose latest presence event is
+/// "online" but whose last heartbeat is older than the online
+/// window went offline at that last heartbeat, so the row is
+/// timestamped last_seen, not the scan time. Runs once at API
+/// startup and then every minute, which also fills in gaps left by
+/// server downtime under the same rule.
+async fn scan_presence_offline(st: &ApiState) {
+    let t = now();
+    let rows = sqlx::query(
+        "select d.device_id as device_id, \
+                (select coalesce(d2.username, '') from devices d2 \
+                 where d2.device_id = d.device_id \
+                 order by d2.last_seen desc limit 1) as username, \
+                max(d.last_seen) as last_seen \
+         from devices d group by d.device_id \
+         having max(d.last_seen) > 0 and ? - max(d.last_seen) > ?",
+    )
+    .bind(t)
+    .bind(DEVICE_ONLINE_WINDOW_SECS)
+    .fetch_all(&st.pool)
+    .await;
+    let rows = match rows {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for r in &rows {
+        let device_id = r.try_get::<String, _>("device_id").unwrap_or_default();
+        if device_id.is_empty() {
+            continue;
+        }
+        if latest_presence_event(&st.pool, &device_id).await.as_deref() != Some("online") {
+            continue;
+        }
+        let last_seen = r.try_get::<i64, _>("last_seen").unwrap_or(0);
+        if last_seen <= 0 {
+            continue;
+        }
+        let username = r.try_get::<String, _>("username").unwrap_or_default();
+        insert_presence(&st.pool, &device_id, &username, "offline", last_seen).await;
+    }
+}
+
 async fn heartbeat(
     Extension(st): Extension<Arc<ApiState>>,
     headers: HeaderMap,
@@ -1481,11 +1604,25 @@ async fn heartbeat(
             .get("ver")
             .map(|x| x.to_string())
             .unwrap_or_default();
+        // Presence: capture the previous heartbeat time before the
+        // upsert overwrites it, so an up-flip can be detected.
+        let prev_last_seen: Option<i64> = match sqlx::query(
+            "select last_seen from devices where device_id=? and uuid=?",
+        )
+        .bind(&device_id)
+        .bind(&uuid)
+        .fetch_optional(&st.pool)
+        .await
+        {
+            Ok(Some(r)) => r.try_get::<i64, _>("last_seen").ok(),
+            _ => None,
+        };
         upsert_device(&st, &device_id, &uuid, username, "", "", "", &ver, "").await;
         // v43: record the live-connection list and reap sessions the
         // client no longer reports (issue #11).
         let conns = heartbeat_conns(&v);
         let at = now();
+        record_presence_online(&st.pool, &device_id, &uuid, prev_last_seen, at).await;
         store_heartbeat_conns(&st.pool, &device_id, &uuid, &conns, at).await;
         reap_audit_sessions(&st.pool, &device_id, &conns, at).await;
         // Console-requested disconnects: the client honors a
@@ -4470,6 +4607,82 @@ async fn settings_post(
 }
 
 // ------------------------------ log management ------------------------------
+
+/// Device online/offline history (console plane, any signed-in
+/// user): admins see every device; other users only rows for their
+/// own devices (matched by the owner recorded on the event).
+async fn presence_list(
+    Extension(st): Extension<Arc<ApiState>>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let u = match resolve_user(&st, &headers).await {
+        Some(u) => u,
+        None => return unauthorized(),
+    };
+    let kw = q.get("q").cloned().unwrap_or_default();
+    let like = format!("%{kw}%");
+    let scope = if u.is_admin {
+        String::new()
+    } else {
+        u.username.clone()
+    };
+    let page: i64 = q
+        .get("page")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1)
+        .max(1);
+    let page_size: i64 = q
+        .get("page_size")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(50)
+        .clamp(1, 200);
+    let total: i64 = sqlx::query(
+        "select count(*) as c from device_presence where (?='' or device_id like ? or username like ?) and (?='' or username=?)",
+    )
+    .bind(&kw)
+    .bind(&like)
+    .bind(&like)
+    .bind(&scope)
+    .bind(&scope)
+    .fetch_one(&st.pool)
+    .await
+    .ok()
+    .and_then(|r| r.try_get("c").ok())
+    .unwrap_or(0);
+    let rows = sqlx::query(
+        "select id, device_id, username, event, ts from device_presence where (?='' or device_id like ? or username like ?) and (?='' or username=?) order by id desc limit ? offset ?",
+    )
+    .bind(&kw)
+    .bind(&like)
+    .bind(&like)
+    .bind(&scope)
+    .bind(&scope)
+    .bind(page_size)
+    .bind((page - 1) * page_size)
+    .fetch_all(&st.pool)
+    .await;
+    let rows = match rows {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+    };
+    let items: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.try_get::<i64, _>("id").unwrap_or(0),
+                "device_id": r.try_get::<String, _>("device_id").unwrap_or_default(),
+                "username": r.try_get::<String, _>("username").unwrap_or_default(),
+                "event": r.try_get::<String, _>("event").unwrap_or_default(),
+                "ts": r.try_get::<i64, _>("ts").unwrap_or(0),
+            })
+        })
+        .collect();
+    jresp(
+        StatusCode::OK,
+        json!({ "ok": true, "total": total, "page": page, "page_size": page_size, "items": items }),
+    )
+}
 
 async fn op_log_list(
     Extension(st): Extension<Arc<ApiState>>,
@@ -8391,6 +8604,7 @@ fn build_router_part(state: Arc<ApiState>, part: RouterPart) -> Router {
             .route("/api/tokens/:id", delete(tokens_delete).patch(tokens_rename))
             .route("/api/admin/settings", get(settings_get).post(settings_post))
             .route("/api/admin/op-log", get(op_log_list).delete(op_log_clear))
+            .route("/api/presence", get(presence_list))
             .route("/api/admin/server-log", get(server_log))
             .route("/api/admin/locks", get(locks_list))
             .route("/api/admin/locks/unlock", post(locks_unlock))
@@ -8698,6 +8912,18 @@ pub fn run(
             hb_replay: std::sync::Mutex::new(HashMap::new()),
         });
         cleanup_op_log(&state).await;
+        // Device presence: infer offline events for devices that
+        // stopped heartbeating. The first pass runs immediately, so
+        // gaps left by server downtime are filled in on recovery.
+        {
+            let st = state.clone();
+            tokio::spawn(async move {
+                loop {
+                    scan_presence_offline(&st).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                }
+            });
+        }
         let tls = if tls_cert.is_empty() && tls_key.is_empty() {
             None
         } else if tls_cert.is_empty() || tls_key.is_empty() {

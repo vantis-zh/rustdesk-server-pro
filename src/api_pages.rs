@@ -301,7 +301,7 @@ const I18N={zh:{
 'nav.relays':'中继节点','nav.logs':'日志管理',
 'theme.light':'浅色','theme.dark':'深色','theme.system':'跟随系统',
 'av.title':'修改头像','av.upload':'上传图片','av.bad_image':'图片读取失败',
-'log.op_title':'操作日志','log.user_ph':'账号','log.all_actions':'全部动作','log.clear':'清空','log.clear_confirm':'清空全部操作日志？删除不可恢复。','log.empty':'暂无记录','log.time':'时间','log.ip':'来源 IP','log.action':'动作','log.detail':'详情','log.srv_title':'服务端日志','log.srv_pick':'选择要查看的日志文件',
+'log.op_title':'操作日志','log.presence_title':'设备日志','log.presence_ph':'设备 ID / 用户名','log.event':'事件','log.user_ph':'账号','log.all_actions':'全部动作','log.clear':'清空','log.clear_confirm':'清空全部操作日志？删除不可恢复。','log.empty':'暂无记录','log.time':'时间','log.ip':'来源 IP','log.action':'动作','log.detail':'详情','log.srv_title':'服务端日志','log.srv_pick':'选择要查看的日志文件',
 'log.act.login_ok':'登录成功','log.act.login_fail':'登录失败','log.act.logout':'退出','log.act.change_password':'修改密码','log.act.reset_password':'重置密码','log.act.create_user':'新建用户','log.act.delete_user':'删除用户','log.act.settings_save':'修改设置','log.act.gen_client':'生成客户端','log.act.delete_gen_client':'删除生成记录','log.act.delete_token':'删除 API key','log.act.delete_relay':'删除中继节点','log.act.unlock':'解除锁定','log.act.oplog_clear':'清空操作日志',
 'lock.title':'被锁定 IP 与账号','lock.empty':'当前没有被锁定的 IP 或账号','lock.kind':'类型','lock.kind_ip':'IP','lock.kind_account':'账号','lock.key':'IP / 账号','lock.until':'到期时间','lock.level':'锁定级别','lock.unlock':'解除锁定','lock.admin_only':'权限不足！',
 'lset.title':'登录锁定','lset.strategy':'锁定策略','lset.ip_first':'优先锁 IP（公网来源计 IP，内网来源计账号）','lset.both':'IP 与账号都计','lset.ip_en':'启用 IP 锁定','lset.ip_max':'IP 失败次数上限','lset.ip_secs':'IP 锁定时长（秒）','lset.acct_en':'启用账号锁定','lset.acct_max':'账号失败次数上限','lset.acct_secs':'账号锁定基础时长（秒，连续触发翻倍）','lset.window':'失败计数窗口（秒）','lset.retention':'操作日志保留天数（0 = 不自动清理）',
@@ -479,7 +479,7 @@ const I18N={zh:{
 'nav.relays':'Relay Nodes','nav.logs':'Log Management',
 'theme.light':'Light','theme.dark':'Dark','theme.system':'System',
 'av.title':'Change Avatar','av.upload':'Upload Image','av.bad_image':'Could not read the image',
-'log.op_title':'Operation Log','log.user_ph':'Account','log.all_actions':'All actions','log.clear':'Clear','log.clear_confirm':'Clear the whole operation log? This cannot be undone.','log.empty':'No records','log.time':'Time','log.ip':'Source IP','log.action':'Action','log.detail':'Detail','log.srv_title':'Server Logs','log.srv_pick':'Pick a log file to view',
+'log.op_title':'Operation Log','log.presence_title':'Device Log','log.presence_ph':'Device ID / username','log.event':'Event','log.user_ph':'Account','log.all_actions':'All actions','log.clear':'Clear','log.clear_confirm':'Clear the whole operation log? This cannot be undone.','log.empty':'No records','log.time':'Time','log.ip':'Source IP','log.action':'Action','log.detail':'Detail','log.srv_title':'Server Logs','log.srv_pick':'Pick a log file to view',
 'log.act.login_ok':'Login OK','log.act.login_fail':'Login failed','log.act.logout':'Logout','log.act.change_password':'Change password','log.act.reset_password':'Reset password','log.act.create_user':'Create user','log.act.delete_user':'Delete user','log.act.settings_save':'Save settings','log.act.gen_client':'Generate client','log.act.delete_gen_client':'Delete generated client','log.act.delete_token':'Delete API key','log.act.delete_relay':'Delete relay node','log.act.unlock':'Unlock','log.act.oplog_clear':'Clear operation log',
 'lock.title':'Locked IPs & Accounts','lock.empty':'No IPs or accounts are locked','lock.kind':'Type','lock.kind_ip':'IP','lock.kind_account':'Account','lock.key':'IP / Account','lock.until':'Locked Until','lock.level':'Level','lock.unlock':'Unlock','lock.admin_only':'Insufficient permissions!',
 'lset.title':'Login Lockout','lset.strategy':'Lockout strategy','lset.ip_first':'IP first (public sources count toward IP, private toward account)','lset.both':'Count both IP and account','lset.ip_en':'Enable IP lockout','lset.ip_max':'IP failure limit','lset.ip_secs':'IP lock duration (seconds)','lset.acct_en':'Enable account lockout','lset.acct_max':'Account failure limit','lset.acct_secs':'Account base lock duration (seconds, doubles on repeat)','lset.window':'Failure counting window (seconds)','lset.retention':'Operation log retention days (0 = never auto-clean)',
@@ -2349,7 +2349,7 @@ var qrcode = function() {
 <button data-s="genclient" title="生成客户端" data-i18n-title="nav.genclient"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg></span><span class="nav-label" data-i18n="nav.genclient">生成客户端</span></button>
 <button data-s="users" class="adminonly" title="用户管理" data-i18n-title="nav.users"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5" r="2.6"/><path d="M2.8 14c.5-2.9 2.6-4.5 5.2-4.5S12.7 11.1 13.2 14"/></svg></span><span class="nav-label" data-i18n="nav.users">用户管理</span></button>
 <button data-s="relays" class="adminonly" title="中继节点" data-i18n-title="nav.relays"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="1.8"/><circle cx="8" cy="2.4" r="1.3"/><circle cx="13.2" cy="11.2" r="1.3"/><circle cx="2.8" cy="11.2" r="1.3"/><path d="M8 3.7v2.5M9.6 9.1l2.3 1.2M6.4 9.1l-2.3 1.2"/></svg></span><span class="nav-label" data-i18n="nav.relays">中继节点</span></button>
-<button data-s="logs" class="adminonly" title="日志管理" data-i18n-title="nav.logs"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5v11M7.5 2.5v11M11 2.5v11M13.8 5.5 11 4.8M2.2 10.5 5 11.2"/></svg></span><span class="nav-label" data-i18n="nav.logs">日志管理</span></button>
+<button data-s="logs" title="日志管理" data-i18n-title="nav.logs"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5v11M7.5 2.5v11M11 2.5v11M13.8 5.5 11 4.8M2.2 10.5 5 11.2"/></svg></span><span class="nav-label" data-i18n="nav.logs">日志管理</span></button>
 <button data-s="settings" class="adminonly" title="服务器设置" data-i18n-title="nav.settings"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.5"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2M4.2 4.2l1.4 1.4M10.4 10.4l1.4 1.4M11.8 4.2l-1.4 1.4M5.6 10.4l-1.4 1.4"/></svg></span><span class="nav-label" data-i18n="nav.settings">服务器设置</span></button>
 <button data-s="tokens" title="API key" data-i18n-title="nav.tokens"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="8" r="3"/><path d="M8.5 8H14M11.5 8v2.5M14 8v1.8"/></svg></span><span class="nav-label" data-i18n="nav.tokens">API key</span></button>
 </nav>
@@ -2409,13 +2409,17 @@ var qrcode = function() {
 </section>
 
 <section id="s-logs">
-<div class="card"><h2 data-i18n="log.op_title">操作日志</h2>
+<div class="card adminonly"><h2 data-i18n="log.op_title">操作日志</h2>
 <p><input id="log-user" placeholder="账号" data-i18n-ph="log.user_ph" style="width:160px"> <select id="log-action" style="width:150px"><option value="" data-i18n="log.all_actions">全部动作</option></select> <label for="log-from" data-i18n="aud.from">起始日期</label> <input id="log-from" type="date" style="width:150px"> <label for="log-to" data-i18n="aud.to">结束日期</label> <input id="log-to" type="date" style="width:150px"> <button id="log-search" data-i18n="aud.search">搜索</button> <button class="ghost" id="log-refresh" data-i18n="aud.refresh">刷新</button> <button class="danger" id="log-clear" data-i18n="log.clear">清空</button></p>
 <div id="log-list" data-i18n="app.loading">加载中…</div>
 <p id="log-pager" style="margin-top:12px"></p></div>
-<div class="card" id="locks-card"><h2 data-i18n="lock.title">被锁定 IP 与账号</h2>
+<div class="card"><h2 data-i18n="log.presence_title">设备日志</h2>
+<p><input id="pres-q" placeholder="设备 ID / 用户名" data-i18n-ph="log.presence_ph" style="width:200px"> <button id="pres-search" data-i18n="aud.search">搜索</button> <button class="ghost" id="pres-refresh" data-i18n="aud.refresh">刷新</button></p>
+<div id="pres-list" data-i18n="app.loading">加载中…</div>
+<p id="pres-pager" style="margin-top:12px"></p></div>
+<div class="card adminonly" id="locks-card"><h2 data-i18n="lock.title">被锁定 IP 与账号</h2>
 <div id="locks-list" data-i18n="app.loading">加载中…</div></div>
-<div class="card"><h2 data-i18n="log.srv_title">服务端日志</h2>
+<div class="card adminonly"><h2 data-i18n="log.srv_title">服务端日志</h2>
 <p><button class="ghost" data-srvlog="hbbs">hbbs.log</button> <button class="ghost" data-srvlog="hbbr">hbbr.log</button> <select id="srvlog-lines" style="width:110px"><option value="100">100 行</option><option value="200" selected>200 行</option><option value="500">500 行</option><option value="1000">1000 行</option></select></p>
 <pre class="logview" id="srvlog-view" data-i18n="log.srv_pick">选择要查看的日志文件</pre></div>
 </section>
@@ -2622,7 +2626,7 @@ window.__onLangChange=()=>{
   setTopTitle(s);applySbCollapsed();
   if(s==='overview')loadOverview(); if(s==='devices')loadDevices();
   if(s==='relays')loadDevices();
-  if(s==='logs'){loadOpLog(LOG_PAGE);loadLocks();}
+  if(s==='logs'){if(ME&&ME.is_admin){loadOpLog(LOG_PAGE);loadLocks();}loadPresence(PRES_PAGE);}
   if(s==='audit')loadAuditCurrent();
   if(s==='users')loadUsers(); if(s==='tokens')loadTokens();
   if(s==='genclient'){loadGen();loadCfg();loadDl();} if(s==='settings')loadSettings();
@@ -2635,7 +2639,7 @@ window.__onLangChange=()=>{
 const SECTIONS=['overview','devices','audit','users','tokens','genclient','settings','relays','logs'];
 function sectionAllowed(s){
   if(SECTIONS.indexOf(s)<0)return false;
-  if(s==='users'||s==='settings'||s==='relays'||s==='logs')return !!(ME&&ME.is_admin);
+  if(s==='users'||s==='settings'||s==='relays')return !!(ME&&ME.is_admin);
   return true;
 }
 function parseHash(){
@@ -2661,7 +2665,7 @@ function showSection(s,relay){
     if(relay){ loadDevices().then(()=>{ const r=parseHash(); if(r.s==='relays'&&r.relay===relay&&RELAY_DETAIL_ID!==relay)showRelay(relay); }); }
     else{ closeRelayDetail(); loadDevices(); }
   }
-  if(s==='logs'){ loadOpLog(LOG_PAGE); loadLocks(); }
+  if(s==='logs'){ if(ME&&ME.is_admin){ loadOpLog(LOG_PAGE); loadLocks(); } loadPresence(PRES_PAGE); }
   if(s==='audit')loadAuditCurrent();
   if(s==='users')loadUsers(); if(s==='tokens')loadTokens();
   if(s==='genclient'){loadGen();loadCfg();loadDl();} if(s==='settings')loadSettings();
@@ -2953,6 +2957,22 @@ async function loadOpLog(page){
   const pages=Math.max(1,Math.ceil(j.total/50));
   $('log-pager').innerHTML=(LOG_PAGE>1?'<button class="ghost" onclick="loadOpLog('+(LOG_PAGE-1)+')">'+t('aud.prev')+'</button> ':'')+'<span class="muted">'+LOG_PAGE+' / '+pages+' · '+j.total+'</span>'+(LOG_PAGE<pages?' <button class="ghost" onclick="loadOpLog('+(LOG_PAGE+1)+')">'+t('aud.next')+'</button>':'');
 }
+let PRES_PAGE=1;
+async function loadPresence(page){
+  PRES_PAGE=page||1;
+  const qs=new URLSearchParams({page:PRES_PAGE,page_size:50,q:$('pres-q').value.trim()});
+  let j; try{ j=await api('/api/presence?'+qs.toString()); }catch(e){ if(e.message!=='unauth')loadFail($('pres-list'),'loadPresence'); return; }
+  if(!j.ok){ loadFail($('pres-list'),'loadPresence',j.error); return; }
+  if(!j.items.length){ $('pres-list').innerHTML='<p class="muted">'+t('log.empty')+'</p>'; }
+  else{
+    $('pres-list').innerHTML=tableOpen(t('log.presence_title'),[t('log.time'),t('dev.id'),t('usr.username'),t('log.event')],760,'','<colgroup><col style="width:22%"><col style="width:24%"><col style="width:24%"><col style="width:30%"></colgroup>')+
+    j.items.map(x=>'<tr><td class="trunc" title="'+esc(new Date(x.ts*1000).toLocaleString())+'">'+new Date(x.ts*1000).toLocaleString()+'</td><td class="trunc" title="'+esc(x.device_id)+'">'+esc(x.device_id)+'</td><td class="trunc" title="'+esc(x.username||'')+'">'+(x.username?esc(x.username):'<span class=muted>'+t('dev.unbound')+'</span>')+'</td><td>'+(x.event==='online'?'<span class="pill on">'+t('dev.online')+'</span>':'<span class="pill off">'+t('dev.offline')+'</span>')+'</td></tr>').join('')+TABLE_CLOSE;
+  }
+  const pages=Math.max(1,Math.ceil(j.total/50));
+  $('pres-pager').innerHTML=(PRES_PAGE>1?'<button class="ghost" onclick="loadPresence('+(PRES_PAGE-1)+')">'+t('aud.prev')+'</button> ':'')+'<span class="muted">'+PRES_PAGE+' / '+pages+' · '+j.total+'</span>'+(PRES_PAGE<pages?' <button class="ghost" onclick="loadPresence('+(PRES_PAGE+1)+')">'+t('aud.next')+'</button>':'');
+}
+$('pres-search').onclick=()=>loadPresence(1);
+$('pres-refresh').onclick=()=>loadPresence(PRES_PAGE);
 $('log-search').onclick=()=>loadOpLog(1);
 $('log-refresh').onclick=()=>loadOpLog(LOG_PAGE);
 $('log-clear').onclick=async()=>{
