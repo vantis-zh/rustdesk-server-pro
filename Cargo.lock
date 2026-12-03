@@ -1717,6 +1717,7 @@ dependencies = [
  "serde_derive",
  "serde_json",
  "sha2",
+ "socket2 0.5.8",
  "sodiumoxide",
  "sqlx",
  "tempfile",

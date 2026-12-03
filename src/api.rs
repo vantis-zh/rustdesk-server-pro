@@ -8549,7 +8549,37 @@ fn bind_listener_with_v6_fallback(
     addr: SocketAddr,
 ) -> std::io::Result<(std::net::TcpListener, SocketAddr)> {
     let bind_nonblocking = |a: SocketAddr| -> std::io::Result<std::net::TcpListener> {
-        let listener = std::net::TcpListener::bind(a)?;
+        // Build the socket through socket2 so an IPv6 listener is
+        // explicitly dual-stack. std::net::TcpListener::bind never sets
+        // IPV6_V6ONLY, so the OS default decides: dual-stack on Linux,
+        // but IPv6-only on Windows — a [::] API listener bound through
+        // std then accepts no IPv4 connection at all on Windows (every
+        // client heartbeat included) while netstat and the startup log
+        // still claim [::]. The rendezvous/relay listeners avoid this
+        // because hbb_common::tcp clears IPV6_V6ONLY on its sockets
+        // (tokio itself does not). If
+        // clearing v6-only fails, the error path below degrades an IPv6
+        // listen address to the IPv4 wildcard instead of going v6-only.
+        let domain = if a.is_ipv6() {
+            socket2::Domain::IPV6
+        } else {
+            socket2::Domain::IPV4
+        };
+        let socket = socket2::Socket::new(
+            domain,
+            socket2::Type::STREAM,
+            Some(socket2::Protocol::TCP),
+        )?;
+        if a.is_ipv6() {
+            socket.set_only_v6(false)?;
+        }
+        // std sets SO_REUSEADDR for listeners on Unix but not on
+        // Windows; keep that split.
+        #[cfg(not(windows))]
+        socket.set_reuse_address(true)?;
+        socket.bind(&a.into())?;
+        socket.listen(128)?;
+        let listener: std::net::TcpListener = socket.into();
         listener.set_nonblocking(true)?;
         Ok(listener)
     };

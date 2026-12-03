@@ -8,7 +8,7 @@ use std::{
     fs,
     io::prelude::*,
     io::Read,
-    net::{IpAddr, Ipv4Addr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
     time::{Instant, SystemTime},
 };
@@ -30,6 +30,14 @@ pub async fn listen_tcp(
     port: u16,
 ) -> ResultType<hbb_common::tokio::net::TcpListener> {
     if let Some(bind_addr) = bind_addr {
+        if bind_addr == IpAddr::V6(Ipv6Addr::UNSPECIFIED) {
+            // An explicit "-b ::" means "listen on everything", exactly
+            // like no -b at all. Route it to listen_any: a bare [::] bind
+            // through new_listener keeps IPV6_V6ONLY at the OS default,
+            // which is IPv6-only on Windows, while listen_any clears it
+            // and falls back to the IPv4 wildcard when needed.
+            return hbb_common::tcp::listen_any(port).await;
+        }
         hbb_common::tcp::new_listener(SocketAddr::new(bind_addr, port), true).await
     } else {
         hbb_common::tcp::listen_any(port).await
