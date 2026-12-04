@@ -39,6 +39,19 @@ A self-hosted remote desktop server based on the official open-source [rustdesk-
 - **ARM64 support**: aarch64 glibc and musl static packages; the musl build runs on OpenWrt soft-routers
 - **Runtime files stay put**: everything the server produces at runtime (databases, logs, keys, etc.) lands in the server program's own directory
 
+| Area | Official open-source edition | This project |
+| --- | --- | --- |
+| Accounts | None | Registration / login; the first registered account is admin; the client and the console share accounts |
+| Admin UI | None | Web console (port 21114 by default): overview, devices, user management, API keys, client generation, server settings |
+| Device ownership | None | Devices auto-bind to the account on client login; device / user lists are scoped per account |
+| Client distribution | Fill in the server address and key by hand | Console-generated pre-bound packages + tokenized download links, or fill in the four values from the manual config card |
+| API | None | `rdt_`-prefixed Token API (only SHA-256 hashes stored); programmable device queries and more |
+| Security | Key only | Brute-force lockout on login (account + IP), registration switch, separate listener for the management plane, optional HTTPS |
+| Strategy push | None | Heartbeat pushes "hide server settings", optionally "allow remote config modification" |
+| Multi-relay routing | Round-robin | Optional geo-nearest: with a MaxMind city database, picks the nearest relay by the distance to both peers; falls back to round-robin without one |
+| Windows deployment | Start the processes by hand | Windows service host (winservice/), registrable as an auto-start service |
+| Runtime files | Partly written to the OS user directory | Everything lands in the server program's own directory, so the whole directory can be migrated |
+
 ## Screenshots
 
 > The screenshots below come from a local demo instance (sample data; the public address is the reserved example domain server.example.com).
@@ -66,21 +79,6 @@ A self-hosted remote desktop server based on the official open-source [rustdesk-
 **Device log** (the Device Log view of the Log Management page: each device's online and offline events, with offline inferred from the last heartbeat)
 
 ![Device log](docs/images/console-logs-en.png)
-
-## Comparison with the official open-source edition
-
-| Area | Official open-source edition | This project |
-| --- | --- | --- |
-| Accounts | None | Registration / login; the first registered account is admin; the client and the console share accounts |
-| Admin UI | None | Web console (port 21114 by default): overview, devices, user management, API keys, client generation, server settings |
-| Device ownership | None | Devices auto-bind to the account on client login; device / user lists are scoped per account |
-| Client distribution | Fill in the server address and key by hand | Console-generated pre-bound packages + tokenized download links, or fill in the four values from the manual config card |
-| API | None | `rdt_`-prefixed Token API (only SHA-256 hashes stored); programmable device queries and more |
-| Security | Key only | Brute-force lockout on login (account + IP), registration switch, separate listener for the management plane, optional HTTPS |
-| Strategy push | None | Heartbeat pushes "hide server settings", optionally "allow remote config modification" |
-| Multi-relay routing | Round-robin | Optional geo-nearest: with a MaxMind city database, picks the nearest relay by the distance to both peers; falls back to round-robin without one |
-| Windows deployment | Start the processes by hand | Windows service host (winservice/), registrable as an auto-start service |
-| Runtime files | Partly written to the OS user directory | Everything lands in the server program's own directory, so the whole directory can be migrated |
 
 ## Ports (defaults; all changeable via startup flags)
 
