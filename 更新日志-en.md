@@ -1,5 +1,7 @@
 # Changelog
 
+English | [中文](更新日志.md)
+
 Feature changes for each rustdesk-server-pro release. See the [deployment guide](docs/DEPLOY-en.md) for installation and upgrades.
 
 - **Before v28**: the foundations — account system, web console, client generation, security hardening, and more
