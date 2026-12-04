@@ -6,7 +6,7 @@ A self-hosted remote desktop server based on the official open-source [rustdesk-
 
 > This project is an independent fork and is not affiliated with the official paid RustDesk Server Pro. License: AGPL-3.0, same as upstream.
 
-📖 **[Chinese notes (with screenshots)](docs/中文说明.md)** | 📦 **[Deployment guide](docs/DEPLOY-en.md)** | 📦 **[部署文档（中文）](docs/DEPLOY.md)**
+📦 **[Deployment guide](docs/DEPLOY-en.md)** | 📦 **[部署文档（中文）](docs/DEPLOY.md)** | 📝 **[Changelog](更新日志-en.md)**
 
 ![Console device list](docs/images/console-devices-en.png)
 
@@ -39,38 +39,59 @@ A self-hosted remote desktop server based on the official open-source [rustdesk-
 - **ARM64 support**: aarch64 glibc and musl static packages; the musl build runs on OpenWrt soft-routers
 - **Runtime files stay put**: everything the server produces at runtime (databases, logs, keys, etc.) lands in the server program's own directory
 
-## Version changelog
+## Screenshots
 
-- **Before v28**: the foundations — account system, web console, client generation, security hardening, and more
-- **v28**: fixed the device database escaping its directory on Windows + service.bat menu
-- **v29**: merged upstream relay UUID validation hardening
-- **v30**: merged upstream hardening (message size limits, etc.); added ARM64 Linux packages (glibc / musl)
-- **v31**: fixed "File name too long" for generated clients with long domains
-- **v32**: online one-click update + API usage docs
-- **v33**: other-platform official download links + one-click copy config
-- **v34**: console Chinese/English switch + English deployment guide + download mirror checkbox
-- **v35**: require-login switch
-- **v36**: relay node management (registration + config push + status)
-- **v37**: main-deployment relay key validation (hbbr with `-k -`)
-- **v38**: KX encryption on the 21116 control channel (secure_tcp KX v0) + console URL state (hash routing; refresh no longer returns to the overview) + "Last relay used" column in the device list
-- **v39**: admins create users directly in user management (works with registration closed; creating a user does not sign the admin out)
-- **v40**: connection audit log (console "Audit Log" page: who/when/from where/to where/relayed or direct/duration)
-- **v40.1 (preview)**: address book auto-adds bound devices ("登录设备" group; field parity with sctgdesk verified)
-- **v41**: self-service password change (regular users change their own password in the console, old password verified; other devices are signed out after the change)
-- **v42**: console UX fixes (Cancel button on the change-password panel, user list as the main view of user management) + template version check (skips re-downloading when the local template is already the latest version)
-- **v43**: audit session reaping (sessions with a lost close record end by heartbeat, sessions on devices offline over 24 hours end as offline) + relay inference (public_host joins the relay IP set) + console tables rebuilt per the responsive-table guide (scroll container, sticky headers, stacked cards on narrow screens)
-- **v44**: update-check button fix (the button is re-enabled after a no-update result) + token rename after creation (create returns the id, rename in the banner) + click truncated table cells to expand the full text (mouse, keyboard, and touch)
-- **v45**: relay detail address falls back to the heartbeat IP + new listen port row + API Token page reworked as API key (one shared name input, "Add API key", no more "default" prefill) + --api-listen defaults to [::]:21114 (Refs #12, falls back to 0.0.0.0 when IPv6 cannot be bound) + Docker images (built by CI and published to GHCR; integer releases move latest)
-- **v46**: console footer "About" block + sidebar navigation (left vertical collapsible sidebar, icon rail on narrow screens) + API key page name changed to remark (remark input in the banner right after the key) + relay agent self-reports its public IP (address display: registered address > reported public IP > heartbeat source IP; relays need a manual relay-agent swap) + "Check prereleases" checkbox in the update section (unchecked by default; preview builds carry the full version) + audit log date-range picker (from/to params, server-local time) + region-aware download order (mirrors first in China, direct GitHub first abroad)
-- **v46.1 (preview)**: Docker runtime data lands in the volume (Fixes #13): RD_SKIP_ANCHOR=1 skips the working-directory anchor, set inside the s6 and classic images, and a key-secret-injected keypair is now read; the CI build on preview tags exports PRO_FULL_VERSION, so preview Docker images carry the full version; the smoke test is extended to a dual-image data-in-volume check; copy the data out of `/usr/bin` in the old container into the `/data` volume before upgrading, or it is lost on recreate; deployed relay nodes need no update
-- **v46.2 (preview)**: console-managed relay rotation list (relay detail page gains an "Add to rotation / Remove from rotation" button; takes effect immediately, no hbbs restart; writes RELAY_SERVERS in server.env and pushes the new list live to the rendezvous server; entries must be public addresses; deleting a node removes it from the config and the live list; registration does not auto-add; deployed relay nodes need no update)
-- **v46.3 (preview)**: console favicon (new A dual-screen icon, same family as the existing icon with a clear difference), on the login, register, console, and OIDC pages; upgrade by replacing hbbs only
-- **v46.4 (preview)**: config QR code on the manual-config card (content `config=` + config string); the Android client imports the configuration by scanning it; upgrade by replacing hbbs only
-- **v47**: log management (operation log for logins, password changes, settings saves, client generation and deletions; filterable in the console, with server log file viewing and retention settings); configurable login lockout (IP-first by default: public sources lock the IP, private sources lock the account; independent IP/account switches; locked list view + admin unlock); console refresh (light/dark/system themes, mobile drawer menu, relay nodes on their own page, random default avatars + changeable avatars); four security fixes (relay heartbeat verifies signature first, must-login fails closed on DB errors + disabled accounts' tokens invalidated, OIDC codes expire in 10 minutes and are consumed atomically, Docker relay key validation on by default); upgrade by replacing hbbs and hbbr (Docker: update compose/image too); relay nodes replace hbbr only, relay-agent unchanged
-- **v47.1 (preview)**: console logo (the dual-screen icon now shows in the sidebar brand area, the top bar, and the login/register pages, served by hbbs at `/logo.png`); console font sizes aligned with the UI-refresh preview (15px body baseline, the preview type scale applied element by element); upgrade by replacing hbbs only
-- **v47.2 (preview)**: console style optimization (new color tokens, Manrope served by hbbs itself, white sidebar, frosted-glass top bar, 14px rounded cards, lighter font weights, a lighter blue in light mode, theme-following download progress bars); theme and language switches are icon buttons now; the top bar gains search (devices by ID/hostname/owner/relay address, users by username) and a user menu (change avatar / change password / sign out); overview stat cards gain soft-color icon tiles; upgrade by replacing hbbs only
-- **v47.3 (preview)**: audit completion (new file-transfer audit — a File Transfer tab on the audit page, distinguishing sends from receives and recording file lists and controller info; new alarm audit — an Alarm tab covering IP-whitelist violations, abnormal login attempts, terminal OS login anomalies, session-scope violations and more; all three audit types — connection, file transfer and alarm — can be exported to CSV by the current filter, up to 1,000 records per export with an over-limit prompt to narrow the range, and each export is written to the operation log; force disconnect on the audit page, delivered via the controlled side's heartbeat and effective within seconds, for both direct and relayed sessions, iOS clients not supported yet; audit visibility matches the connection audit — admins see everything, regular users only records related to their own devices); kubernetes/example.yaml now uses our own image ghcr.io/wirh/rustdesk-server-pro-classic:latest; upgrade by replacing hbbs only
-- **v48**: console page UI optimization; new Device Log (records each device's online and offline events — a Device Log view on the Log Management page; admins see all devices, regular users only their own; filter by device ID or username with pagination; offline events are inferred by the server from the last heartbeat and timestamped at that last heartbeat; retention shares the operation-log setting, 90 days by default); avatar persistence fix (accounts created before V47 had an empty avatar computed on the fly at every read — a preset is now randomly assigned once and stored in the database on first read, and the stored value governs from then on); fixed the API port 21114 listening on IPv6 only on Windows (the [::] listener never explicitly enabled dual-stack, so IPv4 heartbeats were refused and every device showed offline — dual-stack is now set explicitly, falling back to 0.0.0.0); fixed the rendezvous and relay listeners having the same IPv6-only problem when started with an explicit -b :: (an explicit -b :: is now treated the same as no -b); online-update fix (rdsvc now stops both child processes before applying a staged update, swaps the binaries, then starts them hbbs first; on failure it keeps the old binary and brings the process back; from the next online update on, hbbr is replaced together with the update — the upgrade to V48 itself is still applied by the old rdsvc, so hbbr may still not be replaced this time); upgrade by replacing hbbs, hbbr and rdsvc.exe (Windows service deployments), relay nodes need no update
+> The screenshots below come from a local demo instance (sample data; the public address is the reserved example domain server.example.com).
+
+**Login page** (image captcha, switchable to text questions; brute-force lockout on login)
+
+![Console login page](docs/images/console-login-en.png)
+
+**Overview** (registered users / bound devices / registered terminals)
+
+![Console overview](docs/images/console-overview-en.png)
+
+**Device list** (devices auto-bind to their owner account after the client signs in, via heartbeat; online status, version and last seen at a glance)
+
+![Device list](docs/images/console-devices-en.png)
+
+**Generate client** (one-click generation of an official client package with the server address and key pre-bound — the config is encoded into the filename and not shown in the client UI; downloads use tokenized links that stop working when the record is deleted. The lower half is the manual config card for existing official clients)
+
+![Generate client](docs/images/console-generate-en.png)
+
+**Server settings** (public address, API address override, template mirror, hide client server settings, open registration switch, allow-remote-config-modification push, currently effective ports)
+
+![Server settings](docs/images/console-settings-en.png)
+
+**Device log** (the Device Log view of the Log Management page: each device's online and offline events, with offline inferred from the last heartbeat)
+
+![Device log](docs/images/console-logs-en.png)
+
+## Comparison with the official open-source edition
+
+| Area | Official open-source edition | This project |
+| --- | --- | --- |
+| Accounts | None | Registration / login; the first registered account is admin; the client and the console share accounts |
+| Admin UI | None | Web console (port 21114 by default): overview, devices, user management, API keys, client generation, server settings |
+| Device ownership | None | Devices auto-bind to the account on client login; device / user lists are scoped per account |
+| Client distribution | Fill in the server address and key by hand | Console-generated pre-bound packages + tokenized download links, or fill in the four values from the manual config card |
+| API | None | `rdt_`-prefixed Token API (only SHA-256 hashes stored); programmable device queries and more |
+| Security | Key only | Brute-force lockout on login (account + IP), registration switch, separate listener for the management plane, optional HTTPS |
+| Strategy push | None | Heartbeat pushes "hide server settings", optionally "allow remote config modification" |
+| Multi-relay routing | Round-robin | Optional geo-nearest: with a MaxMind city database, picks the nearest relay by the distance to both peers; falls back to round-robin without one |
+| Windows deployment | Start the processes by hand | Windows service host (winservice/), registrable as an auto-start service |
+| Runtime files | Partly written to the OS user directory | Everything lands in the server program's own directory, so the whole directory can be migrated |
+
+## Ports (defaults; all changeable via startup flags)
+
+| Port | Purpose |
+| --- | --- |
+| 21114 / TCP | API and web console (the console can be split onto its own address with `--console-listen`) |
+| 21115 / TCP | NAT type test |
+| 21116 / TCP + UDP | ID registration and punch-hole signaling (UDP must be open) |
+| 21117 / TCP | Relay forwarding |
+| 21118 / TCP | WebSocket (ID) |
+| 21119 / TCP | WebSocket (relay) |
 
 ## Quick start
 
