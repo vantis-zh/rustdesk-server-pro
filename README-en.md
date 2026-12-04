@@ -6,7 +6,7 @@ A self-hosted remote desktop server based on the official open-source [rustdesk-
 
 > This project is an independent fork and is not affiliated with the official paid RustDesk Server Pro. License: AGPL-3.0, same as upstream.
 
-📦 **[Deployment guide](docs/DEPLOY-en.md)** | 📦 **[部署文档（中文）](docs/DEPLOY.md)** | 📝 **[Changelog](更新日志-en.md)**
+📦 **[Deployment guide](docs/DEPLOY-en.md)** | 📦 **[部署文档（中文）](docs/DEPLOY.md)** | 📝 **[Changelog](CHANGELOG.md)**
 
 ![Console device list](docs/images/console-devices-en.png)
 
