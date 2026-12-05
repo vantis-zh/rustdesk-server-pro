@@ -8868,7 +8868,7 @@ async fn read_request_head(sock: &mut tokio::net::TcpStream) -> Option<Vec<u8>> 
             Ok(Ok(n)) => buf.extend_from_slice(&chunk[..n]),
             Ok(Err(_)) => return None,
         }
-        if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+        if buf.windows(4).any(|w| w == b"\r\n\r\n".as_slice()) {
             return Some(buf);
         }
         if buf.len() > MAX_REDIRECT_HEAD {
@@ -8970,12 +8970,11 @@ async fn redirect_plain_http(mut sock: tokio::net::TcpStream, peer: SocketAddr, 
          Cache-Control: no-store\r\n\
          Connection: close\r\n\r\n"
     );
-    let mut w = &mut sock;
-    if tokio::io::AsyncWriteExt::write_all(&mut w, response.as_bytes())
+    if tokio::io::AsyncWriteExt::write_all(&mut sock, response.as_bytes())
         .await
         .is_ok()
     {
-        let _ = tokio::io::AsyncWriteExt::flush(&mut w).await;
+        let _ = tokio::io::AsyncWriteExt::flush(&mut sock).await;
     }
     let _ = tokio::io::AsyncWriteExt::shutdown(&mut sock).await;
 }
