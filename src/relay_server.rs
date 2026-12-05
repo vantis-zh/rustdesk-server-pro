@@ -19,6 +19,7 @@ use hbb_common::{
     },
     ResultType,
 };
+use sha2::{Digest, Sha256};
 use sodiumoxide::crypto::sign;
 use std::{
     collections::{HashMap, HashSet},
@@ -483,6 +484,15 @@ async fn make_pair(
     Ok(())
 }
 
+/// Short digest of a key, so a rejected key can be compared with the
+/// configured one exactly without writing either of them to the log.
+fn key_fingerprint(k: &str) -> String {
+    let mut h = Sha256::new();
+    h.update(k.as_bytes());
+    let d = h.finalize();
+    format!("{:02x}{:02x}{:02x}{:02x}{:02x}", d[0], d[1], d[2], d[3], d[4])
+}
+
 /// Shows enough of a client-supplied relay key to tell "empty" from "wrong"
 /// in the log, without recording a credential in full.
 fn mask_key(k: &str) -> String {
@@ -507,9 +517,11 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
             if let Some(rendezvous_message::Union::RequestRelay(rf)) = msg_in.union {
                 if !key.is_empty() && rf.licence_key != key {
                     log::warn!(
-                        "Relay authentication failed from {} - invalid key: sent={} uuid={} id={}",
+                        "Relay authentication failed from {} - invalid key: sent={} fp={} expected_fp={} uuid={} id={}",
                         addr,
                         mask_key(&rf.licence_key),
+                        key_fingerprint(&rf.licence_key),
+                        key_fingerprint(key),
                         rf.uuid,
                         rf.id
                     );
