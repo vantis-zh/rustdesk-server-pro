@@ -516,16 +516,27 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
         if let Ok(msg_in) = RendezvousMessage::parse_from_bytes(&bytes) {
             if let Some(rendezvous_message::Union::RequestRelay(rf)) = msg_in.union {
                 if !key.is_empty() && rf.licence_key != key {
+                    let fatal = match std::env::var("RELAY_KEY_MODE")
+                        .unwrap_or_default()
+                        .to_uppercase()
+                        .as_str()
+                    {
+                        "WARN" | "OFF" | "LOG" => false,
+                        _ => true,
+                    };
                     log::warn!(
-                        "Relay authentication failed from {} - invalid key: sent={} fp={} expected_fp={} uuid={} id={}",
+                        "Relay authentication failed from {} - invalid key: sent={} fp={} expected_fp={} uuid={} id={} mode={}",
                         addr,
                         mask_key(&rf.licence_key),
                         key_fingerprint(&rf.licence_key),
                         key_fingerprint(key),
                         rf.uuid,
-                        rf.id
+                        rf.id,
+                        if fatal { "enforce" } else { "warn" }
                     );
-                    return;
+                    if fatal {
+                        return;
+                    }
                 }
                 if !rf.uuid.is_empty() {
                     let mut peers = PEERS.lock().await;

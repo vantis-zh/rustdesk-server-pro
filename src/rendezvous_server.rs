@@ -58,6 +58,18 @@ enum SinkType {
     TcpStream(TcpStreamSink),
     Ws(WsSink),
 }
+/// `RELAY_KEY_MODE` decides what a licence-key mismatch means. `enforce`
+/// (the default) rejects the request. `warn` keeps serving it and only logs
+/// the mismatch: this is how the server behaved before the key was enforced,
+/// and it lets clients still carrying an older hand-typed key work while
+/// their configuration is corrected.
+fn key_mismatch_fatal() -> bool {
+    match get_arg("RELAY_KEY_MODE").to_uppercase().as_str() {
+        "WARN" | "OFF" | "LOG" => false,
+        _ => true,
+    }
+}
+
 // The negotiated stream key, shared with the connection's read loop: the
 // loop decrypts with it, send_to_sink encrypts with it. A sink parked in
 // tcp_punch keeps its key, so a later PunchHole/RelayResponse goes out
@@ -1070,13 +1082,20 @@ impl RendezvousServer {
     ) -> ResultType<(RendezvousMessage, Option<SocketAddr>)> {
         let mut ph = ph;
         if !key.is_empty() && ph.licence_key != key {
-            log::warn!("Authentication failed from {} for peer {} - invalid key", addr, ph.id);
-            let mut msg_out = RendezvousMessage::new();
-            msg_out.set_punch_hole_response(PunchHoleResponse {
-                failure: punch_hole_response::Failure::LICENSE_MISMATCH.into(),
-                ..Default::default()
-            });
-            return Ok((msg_out, None));
+            log::warn!(
+                "Authentication failed from {} for peer {} - invalid key: sent_len={} (RELAY_KEY_MODE)",
+                addr,
+                ph.id,
+                ph.licence_key.len()
+            );
+            if key_mismatch_fatal() {
+                let mut msg_out = RendezvousMessage::new();
+                msg_out.set_punch_hole_response(PunchHoleResponse {
+                    failure: punch_hole_response::Failure::LICENSE_MISMATCH.into(),
+                    ..Default::default()
+                });
+                return Ok((msg_out, None));
+            }
         }
         let id = ph.id;
         // Login context: whether must-login is on, and which device the
