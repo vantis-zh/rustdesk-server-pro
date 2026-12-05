@@ -679,9 +679,7 @@ impl RendezvousServer {
                     let relay_used = rf.relay_server.clone();
                     if let Some(peer) = self.pm.get_in_memory(&rf.id).await {
                         let mut msg_out = RendezvousMessage::new();
-                        let ctl_addr = AddrMangle::encode(addr);
-                        log::info!("DBG RequestRelay id={} uuid={} from {} (encoded {}B) -> forwarding to peer", rf.id, rf.uuid, addr, ctl_addr.len());
-                        rf.socket_addr = ctl_addr.into();
+                        rf.socket_addr = AddrMangle::encode(addr).into();
                         msg_out.set_request_relay(rf);
                         let peer_addr = peer.read().await.socket_addr;
                         self.tx.send(Data::Msg(msg_out.into(), peer_addr)).ok();
@@ -705,8 +703,6 @@ impl RendezvousServer {
                         return false;
                     }
                     let addr_b = AddrMangle::decode(&rr.socket_addr);
-                    let has_sink = self.tcp_punch.lock().await.contains_key(&try_into_v4(addr_b));
-                    log::info!("DBG RelayResponse uuid={:?} echo_addr={} decoded={} has_parked_sink={}", rr.uuid, AddrMangle::decode(&rr.socket_addr), addr_b, has_sink);
                     rr.socket_addr = Default::default();
                     // The relay this session actually used, recorded
                     // against both peers. rr.id is the controlled peer
@@ -1295,12 +1291,10 @@ impl RendezvousServer {
             // it here means the controller never gets RelayResponse, gives up
             // on the relay after three attempts and the session times out.
             let mut sink = self.tcp_punch.lock().await.remove(&try_into_v4(addr));
-            let had = sink.is_some();
             Self::send_to_sink(&mut sink, msg).await;
             if let Some(sink) = sink {
                 self.tcp_punch.lock().await.insert(try_into_v4(addr), sink);
             }
-            log::info!("DBG punch reply to {}: sink_present={} reinserted={}", addr, had, had);
         }
         Ok(())
     }
