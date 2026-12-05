@@ -8822,6 +8822,164 @@ fn bind_listener_with_v6_fallback(
     }
 }
 
+/// TLS records start with the handshake content type; every other first byte
+/// belongs to a plain-HTTP client (the console or an older client that still
+/// posts to `http://<server>:21114` because it has no api-server configured).
+const TLS_HANDSHAKE_RECORD: u8 = 0x16;
+/// A redirect only needs the request head; anything larger is not a request we
+/// can answer, so the connection is dropped instead.
+const MAX_REDIRECT_HEAD: usize = 16 * 1024;
+/// Bodies are discarded (never inspected) only so closing the socket does not
+/// reset the connection before the client reads the redirect.
+const MAX_REDIRECT_BODY: usize = 1024 * 1024;
+
+fn redirect_enabled() -> bool {
+    match crate::common::get_arg("API_HTTP_REDIRECT").to_uppercase().as_str() {
+        "" | "Y" | "1" | "TRUE" => true,
+        _ => false,
+    }
+}
+
+/// Waits for the first byte of the connection and reports whether it starts a
+/// TLS handshake. `None` means the peer closed or stayed silent.
+async fn first_byte_is_tls(sock: &tokio::net::TcpStream, peer: SocketAddr) -> Option<bool> {
+    let mut b = [0u8; 1];
+    match tokio::time::timeout(std::time::Duration::from_secs(10), sock.peek(&mut b)).await {
+        Ok(Ok(0)) | Err(_) => None,
+        Ok(Ok(_)) => Some(b[0] == TLS_HANDSHAKE_RECORD),
+        Ok(Err(err)) => {
+            log::debug!("api listener peek from {peer} failed: {err}");
+            None
+        }
+    }
+}
+
+async fn read_request_head(sock: &mut tokio::net::TcpStream) -> Option<Vec<u8>> {
+    let mut buf = Vec::with_capacity(1024);
+    let mut chunk = [0u8; 1024];
+    loop {
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            tokio::io::AsyncReadExt::read(sock, &mut chunk),
+        )
+        .await
+        {
+            Ok(Ok(0)) | Err(_) => return None,
+            Ok(Ok(n)) => buf.extend_from_slice(&chunk[..n]),
+            Ok(Err(_)) => return None,
+        }
+        if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+            return Some(buf);
+        }
+        if buf.len() > MAX_REDIRECT_HEAD {
+            return None;
+        }
+    }
+}
+
+fn requested_target_and_host(head: &str) -> (String, Option<String>) {
+    let mut lines = head.split("\r\n");
+    let request_line = lines.next().unwrap_or_default();
+    let mut parts = request_line.split(' ');
+    let _method = parts.next();
+    let target = parts.next().unwrap_or("/").to_owned();
+    let mut host = None;
+    for line in lines {
+        if line.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            if name.eq_ignore_ascii_case("host") {
+                host = Some(value.trim().to_owned());
+                break;
+            }
+        }
+    }
+    (target, host)
+}
+
+fn requested_body_len(head: &str) -> usize {
+    for line in head.split("\r\n") {
+        if line.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            if name.eq_ignore_ascii_case("content-length") {
+                return value.trim().parse().unwrap_or(0).min(MAX_REDIRECT_BODY);
+            }
+        }
+    }
+    0
+}
+
+fn host_without_port(host: &str) -> &str {
+    if host.starts_with('[') {
+        match host.find(']') {
+            Some(i) => &host[..=i],
+            None => host,
+        }
+    } else {
+        match host.rsplit_once(':') {
+            Some((h, _)) => h,
+            None => host,
+        }
+    }
+}
+
+/// Answers a plain-HTTP request on the TLS listener with a permanent redirect
+/// to the same path over HTTPS. No API content is ever served unencrypted:
+/// this branch only writes the redirect and closes.
+async fn redirect_plain_http(mut sock: tokio::net::TcpStream, peer: SocketAddr, port: u16) {
+    let head_bytes = match read_request_head(&mut sock).await {
+        Some(v) => v,
+        None => {
+            log::debug!("plain HTTP on {port} from {peer}: unreadable request, dropped");
+            return;
+        }
+    };
+    let head = String::from_utf8_lossy(&head_bytes).to_string();
+    let body_len = requested_body_len(&head);
+    if body_len > 0 {
+        let mut sink = vec![0u8; body_len.min(64 * 1024)];
+        let mut left = body_len;
+        while left > 0 {
+            let want = sink.len().min(left);
+            match tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                tokio::io::AsyncReadExt::read(&mut sock, &mut sink[..want]),
+            )
+            .await
+            {
+                Ok(Ok(0)) | Err(_) => break,
+                Ok(Ok(n)) => left = left.saturating_sub(n),
+                Ok(Err(_)) => break,
+            }
+        }
+    }
+    let (target, host) = requested_target_and_host(&head);
+    let Some(host) = host else {
+        log::debug!("plain HTTP on {port} from {peer}: no Host header, dropped");
+        return;
+    };
+    let location = format!("https://{}:{}{}", host_without_port(&host), port, target);
+    log::info!("plain HTTP request from {peer} for {target}: redirecting to {location}");
+    let response = format!(
+        "HTTP/1.1 308 Permanent Redirect\r\n\
+         Location: {location}\r\n\
+         Content-Length: 0\r\n\
+         Cache-Control: no-store\r\n\
+         Connection: close\r\n\r\n"
+    );
+    let mut w = &mut sock;
+    if tokio::io::AsyncWriteExt::write_all(&mut w, response.as_bytes())
+        .await
+        .is_ok()
+    {
+        let _ = tokio::io::AsyncWriteExt::flush(&mut w).await;
+    }
+    let _ = tokio::io::AsyncWriteExt::shutdown(&mut sock).await;
+}
+
 async fn serve_router(
     router: Router,
     addr: SocketAddr,
@@ -8841,13 +8999,25 @@ async fn serve_router(
             let listener = tokio::net::TcpListener::from_std(listener)
                 .map_err(|e| anyhow::anyhow!("bind {addr} failed: {e}"))?;
             let (tx, rx) = tokio::sync::mpsc::channel::<std::io::Result<TlsConn>>(64);
+            let listener_port = addr.port();
+            let redirect_plain = redirect_enabled();
             tokio::spawn(async move {
                 loop {
                     match listener.accept().await {
-                        Ok((sock, peer)) => {
+                        Ok((mut sock, peer)) => {
                             let acc = acceptor.clone();
                             let tx = tx.clone();
                             tokio::spawn(async move {
+                                if redirect_plain {
+                                    match first_byte_is_tls(&sock, peer).await {
+                                        Some(true) => {}
+                                        Some(false) => {
+                                            redirect_plain_http(sock, peer, listener_port).await;
+                                            return;
+                                        }
+                                        None => return,
+                                    }
+                                }
                                 match acc.accept(sock).await {
                                     Ok(stream) => {
                                         let _ = tx
