@@ -1762,6 +1762,29 @@ impl RendezvousServer {
             }
         }
 
+        // `-k` is allowed to carry the public key only (the console's client
+        // generator embeds that form). Load the matching private key from
+        // id_ed25519 so peer IdPk blobs can be signed; without it clients
+        // cannot verify end-to-end encryption and prompt "Insecure
+        // connection" on every session.
+        if out_sk.is_none()
+            && !key.is_empty()
+            && key != "-"
+            && key != "_"
+            && std::path::Path::new("id_ed25519").exists()
+        {
+            match crate::common::gen_sk(0) {
+                Ok((pk, sk)) if sk.is_some() && pk == key => {
+                    log::info!("Signing key loaded from id_ed25519 for the configured public key");
+                    out_sk = sk;
+                }
+                Ok(_) => log::warn!(
+                    "id_ed25519 does not match the configured public key; peer pk signing stays disabled"
+                ),
+                Err(err) => log::warn!("Failed to load id_ed25519: {}", err),
+            }
+        }
+
         if key.is_empty() || key == "-" || key == "_" {
             let (pk, sk) = crate::common::gen_sk(0)?;
             out_sk = sk;
