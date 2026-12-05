@@ -1233,10 +1233,14 @@ impl RendezvousServer {
 
     #[inline]
     async fn send_to_tcp(&mut self, msg: RendezvousMessage, addr: SocketAddr) {
-        let mut tcp = self.tcp_punch.lock().await.remove(&try_into_v4(addr));
-        tokio::spawn(async move {
-            Self::send_to_sink(&mut tcp, msg).await;
-        });
+        // Keep the sink parked after sending: a later RelayResponse for this
+        // controller is routed through the same parked sink (see the Sink
+        // docs), and dropping it here is what made relay sessions time out.
+        let mut sink = self.tcp_punch.lock().await.remove(&try_into_v4(addr));
+        Self::send_to_sink(&mut sink, msg).await;
+        if let Some(sink) = sink {
+            self.tcp_punch.lock().await.insert(try_into_v4(addr), sink);
+        }
     }
 
     #[inline]
