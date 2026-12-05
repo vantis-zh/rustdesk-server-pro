@@ -483,6 +483,21 @@ async fn make_pair(
     Ok(())
 }
 
+/// Shows enough of a client-supplied relay key to tell "empty" from "wrong"
+/// in the log, without recording a credential in full.
+fn mask_key(k: &str) -> String {
+    let chars: Vec<char> = k.chars().collect();
+    if chars.is_empty() {
+        return "<empty>".to_owned();
+    }
+    if chars.len() <= 8 {
+        return format!("{} (len {})", k, chars.len());
+    }
+    let head: String = chars[..6].iter().collect();
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{head}...{tail} (len {})", chars.len())
+}
+
 /// Checks a configured relay key and pairs a request with a waiting connection.
 async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limiter: Limiter) {
     let mut stream = stream;
@@ -491,7 +506,13 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
         if let Ok(msg_in) = RendezvousMessage::parse_from_bytes(&bytes) {
             if let Some(rendezvous_message::Union::RequestRelay(rf)) = msg_in.union {
                 if !key.is_empty() && rf.licence_key != key {
-                    log::warn!("Relay authentication failed from {} - invalid key", addr);
+                    log::warn!(
+                        "Relay authentication failed from {} - invalid key: sent={} uuid={} id={}",
+                        addr,
+                        mask_key(&rf.licence_key),
+                        rf.uuid,
+                        rf.id
+                    );
                     return;
                 }
                 if !rf.uuid.is_empty() {
