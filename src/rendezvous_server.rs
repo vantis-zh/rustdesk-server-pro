@@ -1666,10 +1666,14 @@ impl RendezvousServer {
             // >= 1.5.0 proceed unencrypted, the documented fallback for
             // pre-exchange servers. WebSocket clients skip secure_tcp, so no
             // greeting there.
-            if self.inner.sk.is_some() {
+            // Old clients (1.5.3 and earlier) do not know the KeyExchange
+            // message. Their relay retry loop opens a fresh connection per
+            // attempt and treats the first message it reads as the awaited
+            // RelayResponse, so an unsolicited greeting makes every attempt
+            // fail before the real answer arrives. Do not greet by default;
+            // set KX_GREETING=Y to restore the secure_tcp handshake.
+            if self.inner.sk.is_some() && get_arg("KX_GREETING").to_uppercase() == "Y" {
                 self.key_exchange_phase1(addr, &mut sink).await;
-            } else {
-                Self::send_to_sink(&mut sink, RendezvousMessage::new()).await;
             }
             while let Ok(Some(Ok(mut bytes))) = timeout(30_000, b.next()).await {
                 {
