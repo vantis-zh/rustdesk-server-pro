@@ -56,3 +56,33 @@ jobs:
             target/x86_64-unknown-linux-musl/release/hbbs
             target/x86_64-unknown-linux-musl/release/hbbr
           if-no-files-found: error
+
+  image:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: hbbs-hbbr-amd64-dev
+          path: docker-classic
+      - name: Make binaries executable
+        run: chmod +x docker-classic/hbbs docker-classic/hbbr
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push classic image
+        run: |
+          IMG=ghcr.io/vantis-zh/rustdesk-server-pro-classic
+          TAG=dev-${GITHUB_SHA::12}
+          docker build -t "$IMG:$TAG" docker-classic/
+          docker push "$IMG:$TAG"
+          echo "pushed $IMG:$TAG"
