@@ -1281,7 +1281,16 @@ impl RendezvousServer {
         if let Some(addr) = to_addr {
             self.tx.send(Data::Msg(msg.into(), addr))?;
         } else {
-            self.send_to_tcp_sync(msg, addr).await?;
+            // Keep the sink parked in tcp_punch after answering: a later
+            // RelayResponse forwarded from the controlled peer has to go out
+            // on this same connection (and with the same stream key). Dropping
+            // it here means the controller never gets RelayResponse, gives up
+            // on the relay after three attempts and the session times out.
+            let mut sink = self.tcp_punch.lock().await.remove(&try_into_v4(addr));
+            Self::send_to_sink(&mut sink, msg).await;
+            if let Some(sink) = sink {
+                self.tcp_punch.lock().await.insert(try_into_v4(addr), sink);
+            }
         }
         Ok(())
     }

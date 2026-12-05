@@ -1,0 +1,58 @@
+name: dev-build-amd64
+
+# Dev-only pipeline: build the patched hbbs/hbbr for x86_64-musl and upload
+# them as an artifact, so the fix can be tried on the staging host without
+# rebuilding the production image.
+on:
+  push:
+    branches:
+      - fix/relay-sink-keep
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Install cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+
+      - name: Create compile-time SQLite database
+        run: |
+          python3 - <<'PYEOF'
+          import re, sqlite3
+          # The sqlx query!/query_as! macros in src/database.rs type-check
+          # against a live database at compile time (DATABASE_URL from .env).
+          src = open('src/database.rs').read()
+          m = re.search(r'sqlx::query!\(\s*"(.*?)"\s*\)', src, re.S)
+          assert m, 'DDL not found in src/database.rs'
+          db = sqlite3.connect('db_v2.sqlite3')
+          db.executescript(m.group(1))
+          db.commit()
+          db.close()
+          open('.env', 'w').write('DATABASE_URL=sqlite:db_v2.sqlite3\n')
+          print('compile-time database ready')
+          PYEOF
+
+      - name: Build (amd64)
+        run: cross build --release --all-features --target x86_64-unknown-linux-musl
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: hbbs-hbbr-amd64-dev
+          path: |
+            target/x86_64-unknown-linux-musl/release/hbbs
+            target/x86_64-unknown-linux-musl/release/hbbr
+          if-no-files-found: error
