@@ -58,6 +58,27 @@ enum SinkType {
     TcpStream(TcpStreamSink),
     Ws(WsSink),
 }
+/// Short digest of a key, matching the fingerprint logged by hbbr, so an
+/// accepted exception can be pinned without recording the key itself.
+fn key_fingerprint(k: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(k.as_bytes());
+    let d = h.finalize();
+    format!("{:02x}{:02x}{:02x}{:02x}{:02x}", d[0], d[1], d[2], d[3], d[4])
+}
+
+/// Keys listed in RELAY_KEY_EXTRA_FP (comma separated fingerprints) are
+/// served even though they do not match the configured key. This is how a
+/// client whose key was mistyped keeps working without weakening the check
+/// for everyone else.
+fn key_fingerprint_allowed(fp: &str) -> bool {
+    get_arg("RELAY_KEY_EXTRA_FP")
+        .split(',')
+        .map(|v| v.trim().to_ascii_lowercase())
+        .any(|v| !v.is_empty() && v == fp)
+}
+
 /// `RELAY_KEY_MODE` decides what a licence-key mismatch means. `enforce`
 /// (the default) rejects the request. `warn` keeps serving it and only logs
 /// the mismatch: this is how the server behaved before the key was enforced,
@@ -1082,13 +1103,17 @@ impl RendezvousServer {
     ) -> ResultType<(RendezvousMessage, Option<SocketAddr>)> {
         let mut ph = ph;
         if !key.is_empty() && ph.licence_key != key {
+            let fp = key_fingerprint(&ph.licence_key);
+            let allowed = key_fingerprint_allowed(&fp);
             log::warn!(
-                "Authentication failed from {} for peer {} - invalid key: sent_len={} (RELAY_KEY_MODE)",
+                "Authentication failed from {} for peer {} - invalid key: sent_len={} fp={} allowed={}",
                 addr,
                 ph.id,
-                ph.licence_key.len()
+                ph.licence_key.len(),
+                fp,
+                allowed
             );
-            if key_mismatch_fatal() {
+            if key_mismatch_fatal() && !allowed {
                 let mut msg_out = RendezvousMessage::new();
                 msg_out.set_punch_hole_response(PunchHoleResponse {
                     failure: punch_hole_response::Failure::LICENSE_MISMATCH.into(),

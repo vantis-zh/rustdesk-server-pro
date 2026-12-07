@@ -516,14 +516,21 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
         if let Ok(msg_in) = RendezvousMessage::parse_from_bytes(&bytes) {
             if let Some(rendezvous_message::Union::RequestRelay(rf)) = msg_in.union {
                 if !key.is_empty() && rf.licence_key != key {
-                    let fatal = match std::env::var("RELAY_KEY_MODE")
+                    let fp = key_fingerprint(&rf.licence_key);
+                    let allowed = std::env::var("RELAY_KEY_EXTRA_FP")
                         .unwrap_or_default()
-                        .to_uppercase()
-                        .as_str()
-                    {
-                        "WARN" | "OFF" | "LOG" => false,
-                        _ => true,
-                    };
+                        .split(',')
+                        .map(|v| v.trim().to_ascii_lowercase())
+                        .any(|v| !v.is_empty() && v == fp);
+                    let fatal = !allowed
+                        && match std::env::var("RELAY_KEY_MODE")
+                            .unwrap_or_default()
+                            .to_uppercase()
+                            .as_str()
+                        {
+                            "WARN" | "OFF" | "LOG" => false,
+                            _ => true,
+                        };
                     log::warn!(
                         "Relay authentication failed from {} - invalid key: sent={} fp={} expected_fp={} uuid={} id={} mode={}",
                         addr,
@@ -532,7 +539,13 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
                         key_fingerprint(key),
                         rf.uuid,
                         rf.id,
-                        if fatal { "enforce" } else { "warn" }
+                        if allowed {
+                            "allowed-fp"
+                        } else if fatal {
+                            "enforce"
+                        } else {
+                            "warn"
+                        }
                     );
                     if fatal {
                         return;
