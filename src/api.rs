@@ -8833,10 +8833,14 @@ const MAX_REDIRECT_HEAD: usize = 16 * 1024;
 /// reset the connection before the client reads the redirect.
 const MAX_REDIRECT_BODY: usize = 1024 * 1024;
 
+/// Plain HTTP on the TLS listener is answered with a redirect unless the
+/// operator turns it off: clients that were never given an api-server build
+/// their report URL as `http://<id-server>:21114`, and a dead handshake there
+/// silently keeps them out of the console.
 fn redirect_enabled() -> bool {
     match crate::common::get_arg("API_HTTP_REDIRECT").to_uppercase().as_str() {
-        "" | "Y" | "1" | "TRUE" => true,
-        _ => false,
+        "OFF" | "0" | "FALSE" | "N" | "NO" => false,
+        _ => true,
     }
 }
 

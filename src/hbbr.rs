@@ -13,6 +13,8 @@ fn main() -> ResultType<()> {
         "-b, --bind=[IP] 'Sets the IP address to bind to (default: all interfaces)'
         -p, --port=[NUMBER(default={RELAY_PORT})] 'Sets the listening port'
         -k, --key=[KEY] 'Only allow the client with the same key'
+        , --relay-key-mode=[MODE] 'Licence-key mismatch: \"enforce\" (default) rejects, \"warn\" only logs'
+        , --relay-key-extra-fp=[FPS] 'Comma separated key fingerprints served even though they do not match the configured key'
         ",
     );
     let matches = App::new("hbbr")
@@ -21,6 +23,13 @@ fn main() -> ResultType<()> {
         .about("RustDesk Relay Server")
         .args_from_usage(&args)
         .get_matches();
+    // Publish the key-handling switches through the shared arg store so the
+    // relay loop reads them the same way it reads every other setting.
+    for name in ["relay-key-mode", "relay-key-extra-fp"] {
+        if let Some(v) = matches.value_of(name) {
+            common::set_arg(name, v);
+        }
+    }
     if let Ok(v) = ini::Ini::load_from_file(".env") {
         if let Some(section) = v.section(None::<String>) {
             section.iter().for_each(|(k, v)| common::set_arg(k, v));

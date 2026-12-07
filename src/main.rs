@@ -25,7 +25,12 @@ fn main() -> ResultType<()> {
         , --api-db=[FILE(default=api_v1.sqlite3)] 'Sets the API account database file'
         , --console-listen=[ADDR] 'Sets a separate listen address for the web console only; the API address then serves client endpoints only'
         , --tls-cert=[FILE] 'Enables HTTPS on the API/console listeners with this PEM certificate (requires --tls-key)'
-        , --tls-key=[FILE] 'Sets the PEM private key matching --tls-cert'",
+        , --tls-key=[FILE] 'Sets the PEM private key matching --tls-cert'
+        , --api-http-redirect=[MODE] 'Plain HTTP arriving on the TLS API listener: \"redirect\" (default) answers 308 to HTTPS, \"off\" closes the connection'
+        , --kx-greeting=[Y/N] 'Send the secure_tcp KeyExchange greeting to every client (default: off, for clients that do not parse it)'
+        , --relay-key-mode=[MODE] 'Licence-key mismatch: \"enforce\" (default) rejects, \"warn\" only logs'
+        , --relay-key-extra-fp=[FPS] 'Comma separated key fingerprints served even though they do not match the configured key'
+",
     );
     init_args(&args, "hbbs", "RustDesk ID/Rendezvous Server");
     let api_listen = get_arg_or("api-listen", "[::]:21114".to_owned());

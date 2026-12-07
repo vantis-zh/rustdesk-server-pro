@@ -517,14 +517,12 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
             if let Some(rendezvous_message::Union::RequestRelay(rf)) = msg_in.union {
                 if !key.is_empty() && rf.licence_key != key {
                     let fp = key_fingerprint(&rf.licence_key);
-                    let allowed = std::env::var("RELAY_KEY_EXTRA_FP")
-                        .unwrap_or_default()
+                    let allowed = crate::common::get_arg("RELAY_KEY_EXTRA_FP")
                         .split(',')
                         .map(|v| v.trim().to_ascii_lowercase())
                         .any(|v| !v.is_empty() && v == fp);
                     let fatal = !allowed
-                        && match std::env::var("RELAY_KEY_MODE")
-                            .unwrap_or_default()
+                        && match crate::common::get_arg("RELAY_KEY_MODE")
                             .to_uppercase()
                             .as_str()
                         {
