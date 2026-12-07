@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - fix/relay-sink-keep
+      - fix/relay-sink-keep-v49
   workflow_dispatch:
 
 jobs:
